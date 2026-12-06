@@ -41,7 +41,7 @@ export async function evaluateFrequencies({root,evidence,record}) {
   ]) {const invalid=structuredClone(raw);mutate(invalid);assert.throws(()=>frequencies(invalid),pattern);record(name,'precise source diagnostic',{rejected:true});}
   const tiny=structuredClone(result.series);tiny[0].points[0].error=0;tiny[0].extrapolationError=1e-18;
   assert.ok(logFloor([0,1e-18])>0);const zero=errorChart(tiny);
-  assert.ok(!/NaN|Infinity/.test(zero) && zero.includes('Exact zero displayed separately'));
+  assert.ok(!/NaN|Infinity/.test(zero) && zero.includes('Exact zero displayed separately') && zero.includes('0 (exact)'));
   record('log-zero-and-shuffle','finite explicit zero treatment, invariant input order',{floor:logFloor([0,1e-18])});
   const browser=await chromium.launch({channel:'chrome'}),screens=[];
   const output=join(root,'dist'), mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.ttf':'font/ttf','.json':'application/json'};
@@ -59,17 +59,31 @@ export async function evaluateFrequencies({root,evidence,record}) {
       const page=await ctx.newPage();await page.goto('https://reader.test/');
       await page.getByRole('link',{name:/EXP-003 · Compare/}).click();
       const figure=page.locator('figure[data-figure="V3"]'),panels=figure.locator('[data-mode]');
-      assert.equal(await panels.count(),5);assert.equal(await figure.locator('svg.frequency-chart').count(),7);
+      assert.equal(await panels.count(),5);assert.equal(await figure.locator('svg.frequency-chart').count(),12);
       for(const [index,key] of modeKeys.entries()){
         const panel=panels.nth(index);assert.equal(await panel.getAttribute('data-mode'),key);
         for(const resolution of [128,256]) {
-          const texts=await panel.locator('.samples-'+resolution+' title').allTextContents();
+          const chart=panel.locator('svg').first();
+          const texts=await chart.locator('.samples-'+resolution+' title').allTextContents();
           assert.deepEqual(texts,samples.filter(r=>r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude)
             .map(r=>resolution+' steps per quarter · A = '+r.amplitude+' · '+r.half_detuning_coefficients[key]));
+          const geometry=await chart.evaluate((svg,steps)=>{
+            const xy=element=>element.getAttribute('transform')?.match(/translate\(([-.\d]+)[, ]+([-.\d]+)\)/)?.slice(1,3).map(Number) ?? [Number(element.getAttribute('cx')),Number(element.getAttribute('cy'))];
+            function axis(direction) {
+              return [...svg.querySelectorAll('g[aria-label="'+direction+'-axis tick label"] text')].map(e=>({v:Number(e.textContent.replace('−','-')),pixel:xy(e)[direction==='x'?0:1]}));
+            }
+            return {x:axis('x'),y:axis('y'),coords:[...svg.querySelector('.samples-'+steps).children].map(xy)};
+          },resolution);
+          const project=(v,ticks)=>ticks[0].pixel+(v-ticks[0].v)*(ticks[1].pixel-ticks[0].pixel)/(ticks[1].v-ticks[0].v);
+          assert.equal(new Set(geometry.y.map(t=>t.v)).size,geometry.y.length);
+          samples.filter(r=>r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude).forEach((row,i)=>{
+            near(geometry.coords[i][0],project(row.amplitude**2,geometry.x),.005);
+            near(geometry.coords[i][1],project(row.half_detuning_coefficients[key],geometry.y),.005);
+          });
         }
-        assert.equal(await panel.locator('.analytic-line line').count(),1);assert.equal(await panel.locator('.extrapolation-line path').count(),1);
+        assert.equal(await panel.locator('.analytic-line line').count(),2);assert.equal(await panel.locator('.extrapolation-line path').count(),2);
       }
-      await figure.locator('summary').click();
+      await figure.locator('[data-table] summary').click();
       const rows=await figure.locator('tr[data-point]').evaluateAll(rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent.trim())));
       for(const [i,key] of modeKeys.entries()) for (const r of samples) {
         const row=rows.find(c=>c[1]===result.series[i].name+' · A = '+r.amplitude+', A² = '+r.amplitude**2+', '+r.steps_per_quarter+' steps per quarter');
@@ -78,7 +92,7 @@ export async function evaluateFrequencies({root,evidence,record}) {
       if(enabled) {
         const slider=figure.getByRole('slider',{name:'Read a data point'});await slider.focus();await page.keyboard.press('ArrowRight');
         assert.ok((await slider.getAttribute('aria-valuetext')).includes('half-phase limit'));
-        await figure.locator('summary').click();
+        await figure.locator('[data-table] summary').click();
         for(const width of [375,1280]) for(const theme of ['dark','light']) for(const base of ['tinted','neutral']){
           await page.setViewportSize({width,height:850});
           await page.evaluate(([theme,base])=>Object.assign(document.documentElement.dataset,{theme,base}),[theme,base]);
@@ -90,7 +104,7 @@ export async function evaluateFrequencies({root,evidence,record}) {
         assert.deepEqual(scan.violations,[]);record('browser-access','keyboard values, eight visual states and no automated WCAG A/AA failures',{screens,scan});
       }
       assert.deepEqual(outside,[]);assert.ok(requests.every(r=>!r.includes('observablehq') && !r.includes('linkedom')));
-      record(enabled?'svg':'no-script','seven static plots and all source samples agree with independent table and mark checks',{marks,requests:requests.length});
+      record(enabled?'svg':'no-script','seven primary plots, five small-amplitude enlargements and all source samples agree with independent table and mark checks',{marks,requests:requests.length});
       await ctx.close();
     }
   }finally{await browser.close();}

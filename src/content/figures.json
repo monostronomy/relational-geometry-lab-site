@@ -141,7 +141,8 @@
           ],
           "dataset": "EXP-003",
           "keys": [
-            "measurements.*.half_detuning_coefficients.*"
+            "measurements.*.half_detuning_coefficients.*",
+            "measurements.*.detuning_coefficient"
           ],
           "name": "Two-point extrapolation"
         }

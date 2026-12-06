@@ -41,7 +41,8 @@ export function frequencies(data) {
   });
   const phaseSpread=Math.max(...amplitudes.map(a=>Math.abs(byKey.get(a+'/256').shear_phase_turns-byKey.get(a+'/128').shear_phase_turns)));
   const fullExtrapolated=(4*byKey.get('0.01/256').detuning_coefficient-byKey.get('0.02/256').detuning_coefficient)/3;
-  return {series,phaseSpread,fullExtrapolated,fullPrediction:data.predicted_coefficient};
+  const halfSpread=Math.max(...series.flatMap(s=>amplitudes.map(a=>Math.abs(s.points.find(p=>p.amplitude===a && p.steps===256).phase-s.points.find(p=>p.amplitude===a && p.steps===128).phase))));
+  return {series,phaseSpread,halfSpread,fullExtrapolated,fullPrediction:data.predicted_coefficient};
 }
 // Zero sits in a separately labelled row below the smallest positive log tick.
 export function logFloor(values) {
@@ -63,5 +64,8 @@ export function frequencyRows(result) {
     rows.push({layer:'extrapolation',label:s.name+' · absolute extrapolation difference',value:String(s.extrapolationError),unit:units});
   }
   rows.push({layer:'samples',label:'Maximum full-return shear phase difference between resolutions',value:String(result.phaseSpread),unit:'turns'});
+  rows.push({layer:'samples',label:'Maximum half-return phase difference between resolutions across all five modes',value:String(result.halfSpread),unit:'turns'});
+  rows.push({layer:'prediction',label:'Full-return shear prediction',value:String(result.fullPrediction),unit:units});
+  rows.push({layer:'extrapolation',label:'Full-return shear extrapolation',value:String(result.fullExtrapolated),unit:units});
   return rows;
 }
