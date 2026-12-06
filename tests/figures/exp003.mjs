@@ -9,6 +9,25 @@ const require=createRequire(import.meta.url);
 const modeKeys=['shear','breathing','centroid_shift','parallel_field','perpendicular_field'];
 const near=(a,b,tolerance=1e-12)=>assert.ok(Number.isFinite(a) && Math.abs(a-b)<=tolerance,'Expected '+b+', got '+a);
 
+async function coordinates(chart,selector){
+  const geometry=await chart.evaluate((svg,selector)=>{
+            const xy=element=>element.getAttribute('transform')?.match(/translate\(([-.\d]+)[, ]+([-.\d]+)\)/)?.slice(1,3).map(Number) ?? [Number(element.getAttribute('cx')),Number(element.getAttribute('cy'))];
+            function axis(direction) {
+              return [...svg.querySelectorAll('g[aria-label="'+direction+'-axis tick label"] text')].map(e=>({v:Number(e.textContent.replace('−','-')),pixel:xy(e)[direction==='x'?0:1]}));
+            }
+            return {x:axis('x'),y:axis('y'),coords:[...svg.querySelector(selector).children].map(xy)};
+          },selector);
+  for(const ticks of [geometry.x,geometry.y]){
+    assert.ok(ticks.length>=2,'Expected at least two calibrated axis ticks');
+    assert.equal(new Set(ticks.map(t=>t.v)).size,ticks.length);
+  }
+  return geometry;
+}
+function project(value,ticks,log=false){
+  const scale=log?Math.log10:v=>v;
+  return ticks[0].pixel+(scale(value)-scale(ticks[0].v))*(ticks[1].pixel-ticks[0].pixel)/(scale(ticks[1].v)-scale(ticks[0].v));
+}
+
 export async function evaluateFrequencies({root,evidence,record}) {
   const raw=JSON.parse(readFileSync(join(root,'content/lab/data/EXP-003.json'),'utf8')), result=frequencies(raw);
   const expected=[1555/84816,91*Math.SQRT2/1488,4643*Math.SQRT2/10416,-48077*Math.sqrt(7)/296856,-193*Math.sqrt(7)/5208];
@@ -62,25 +81,33 @@ export async function evaluateFrequencies({root,evidence,record}) {
       assert.equal(await panels.count(),5);assert.equal(await figure.locator('svg.frequency-chart').count(),12);
       for(const [index,key] of modeKeys.entries()){
         const panel=panels.nth(index);assert.equal(await panel.getAttribute('data-mode'),key);
-        for(const resolution of [128,256]) {
-          const chart=panel.locator('svg').first();
+        for(const detail of [false,true]) for(const resolution of [128,256]) {
+          const chart=panel.locator('svg').nth(detail?1:0);
+          const input=samples.filter(r=>(!detail || r.amplitude<=.02) && r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude);
           const texts=await chart.locator('.samples-'+resolution+' title').allTextContents();
-          assert.deepEqual(texts,samples.filter(r=>r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude)
+          assert.deepEqual(texts,input
             .map(r=>resolution+' steps per quarter · A = '+r.amplitude+' · '+r.half_detuning_coefficients[key]));
-          const geometry=await chart.evaluate((svg,steps)=>{
-            const xy=element=>element.getAttribute('transform')?.match(/translate\(([-.\d]+)[, ]+([-.\d]+)\)/)?.slice(1,3).map(Number) ?? [Number(element.getAttribute('cx')),Number(element.getAttribute('cy'))];
-            function axis(direction) {
-              return [...svg.querySelectorAll('g[aria-label="'+direction+'-axis tick label"] text')].map(e=>({v:Number(e.textContent.replace('−','-')),pixel:xy(e)[direction==='x'?0:1]}));
-            }
-            return {x:axis('x'),y:axis('y'),coords:[...svg.querySelector('.samples-'+steps).children].map(xy)};
-          },resolution);
-          const project=(v,ticks)=>ticks[0].pixel+(v-ticks[0].v)*(ticks[1].pixel-ticks[0].pixel)/(ticks[1].v-ticks[0].v);
-          assert.equal(new Set(geometry.y.map(t=>t.v)).size,geometry.y.length);
-          samples.filter(r=>r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude).forEach((row,i)=>{
+          const geometry=await coordinates(chart,'.samples-'+resolution);
+          input.forEach((row,i)=>{
             near(geometry.coords[i][0],project(row.amplitude**2,geometry.x),.005);
             near(geometry.coords[i][1],project(row.half_detuning_coefficients[key],geometry.y),.005);
           });
         }
+        for(const detail of [0,1]) for(const [selector,value] of [['.prediction-zero',expected[index]],['.extrapolated-zero',result.series[index].extrapolated]]){
+          const geometry=await coordinates(panel.locator('svg').nth(detail),selector);
+          near(geometry.coords[0][0],project(0,geometry.x),.005);near(geometry.coords[0][1],project(value,geometry.y),.005);
+        }
+        const error=figure.locator('svg[aria-label^="Absolute coefficient"]');
+        for(const resolution of [128,256]) {
+          const g=await coordinates(error,'.errors-'+key+'-'+resolution);
+          const rows=samples.filter(r=>r.steps_per_quarter===resolution).sort((a,b)=>a.amplitude-b.amplitude);
+          for(const [i,row] of rows.entries()) {
+            near(g.coords[i][0],project(row.amplitude,g.x),.005);
+            near(g.coords[i][1],project(Math.abs(row.half_detuning_coefficients[key]-expected[index]),g.y,true),.005);
+          }
+        }
+        const intercept=await coordinates(error,'.error-zero-'+key);
+        near(intercept.coords[0][1],project(result.series[index].extrapolationError,intercept.y,true),.005);
         assert.equal(await panel.locator('.analytic-line line').count(),2);assert.equal(await panel.locator('.extrapolation-line path').count(),2);
       }
       await figure.locator('[data-table] summary').click();

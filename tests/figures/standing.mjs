@@ -51,7 +51,8 @@ export async function evaluateStanding({root,evidence,record}) {
     assert.equal(await stage.locator('[data-stage-readout]').textContent(),before);
     await stage.locator('[data-scrub]').fill('32');
     const xs=await wave.locator('.trace-live [data-clock]').evaluateAll(lines=>lines.map(l=>Number(l.getAttribute('x1'))));
-    assert.deepEqual(xs,[178,178]);
+    assert.deepEqual(xs,[203.5,203.5]);
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('frame')==='32');
     await page.reload();await page.waitForFunction(()=>document.querySelector('#standing-stage').dataset.step==='32');
     assert.equal(await stage.getAttribute('data-gain'),'40');
     await stage.getByRole('button',{name:'Reset'}).click();assert.equal(await stage.getAttribute('data-step'),'0');
@@ -62,9 +63,25 @@ export async function evaluateStanding({root,evidence,record}) {
     assert.ok((await wave.locator('#wave-scope').textContent()).includes('no numerical upper bound'));
     await amplitude.fill('0');assert.ok((await wave.locator('#wave-scope').textContent()).includes('radius is one'));
     await stage.locator('[data-scrub]').fill('51');
-    assert.ok((await stage.locator('[data-stage-readout]').textContent()).includes('radius 1.000000000 · field 0.0000000'));
-    await amplitude.fill('0.08');await page.waitForFunction(()=>document.querySelector('.trace-live svg g.integration')!==null);
+    assert.ok((await stage.locator('[data-stage-readout]').textContent()).includes('radius 1.000000000 · mode field 0.0000000'));
+    await amplitude.fill('0.08');await page.waitForFunction(()=>document.querySelector('.trace-live svg')?.dataset.amplitude==='0.08');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await stage.locator('[data-play]').click();
+    await page.waitForFunction(()=>Number(document.querySelector('#standing-stage').dataset.step)>1);
+    await stage.locator('[data-play]').click();
+    const paused=await stage.getAttribute('data-step');
+    await page.waitForFunction(expected=>new URL(location.href).searchParams.get('frame')===expected,paused);
+    await page.reload();await page.waitForFunction(expected=>document.querySelector('#standing-stage').dataset.step===expected,paused);
+    await page.emulateMedia({media:'print'});assert.equal(await wave.locator('[data-print-url]').textContent(),page.url());
+    await page.emulateMedia({media:'screen'});
+    await page.goto('https://reader.test'+path+'?a=bad&frame=999&scale=100');
+    await stage.locator('[data-play]').waitFor();assert.equal(await amplitude.inputValue(),'0.08');assert.equal(await stage.getAttribute('data-step'),'0');
+    await amplitude.fill('0.001');await page.waitForFunction(()=>document.querySelector('.trace-live svg')?.dataset.amplitude==='0.001');
+    for(const chart of await wave.locator('.trace-live svg').all()){
+      const ticks=await chart.locator('g[aria-label="y-axis tick label"] text').allTextContents();
+      assert.ok(ticks.length>=2);assert.equal(new Set(ticks).size,ticks.length);
+    }
+    await amplitude.fill('0.08');await page.waitForFunction(()=>document.querySelector('.trace-live svg')?.dataset.amplitude==='0.08');
     await stage.screenshot({path:join(evidence,'standing-mobile.png')});
     await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
     const scan=await page.evaluate(async()=>{const result=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:result.violations.map(v=>({id:v.id,targets:v.nodes.slice(0,3).map(n=>n.target)})),incomplete:result.incomplete.map(v=>v.id)};});
