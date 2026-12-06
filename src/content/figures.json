@@ -84,7 +84,9 @@
           "dataset": "EXP-003",
           "keys": [
             "measurements.*.initial_radius",
-            "measurements.*.period"
+            "measurements.*.period",
+            "measurements.*.amplitude",
+            "measurements.*.steps_per_quarter"
           ],
           "name": "Saved shooting data"
         }

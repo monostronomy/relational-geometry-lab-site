@@ -1,0 +1,115 @@
+---
+import {parseHTML} from 'linkedom';
+import Figure from '../../components/figures/Figure.astro';
+import Stage from '../../components/figures/Stage.astro';
+import {labData} from '../../lib/labData.ts';
+import {trajectory,stageMotion,displayedSteps,magnification,scopeText,seedText,type Shot} from './model.ts';
+import {timeTraces} from './traces.mjs';
+const {dataFor}=await labData('V1');
+const released=dataFor('initial-data') as {measurements:Shot[]};
+const shots=released.measurements.map(({amplitude,steps_per_quarter,initial_radius,period})=>({amplitude,steps_per_quarter,initial_radius,period}));
+const orbit=trajectory(.08,shots),motion=stageMotion(orbit);
+const {document}=parseHTML('<html></html>');
+const traces=timeTraces(document,orbit).map(svg=>svg.outerHTML).join('');
+const rows=[
+  {layer:'assumption',label:'Equilateral subsystem',value:'Three outer sites and a center site',unit:'model configuration'},
+  {layer:'motion',label:'Reference illustration at A = 0.08, RK4 time step',value:String(orbit.dt),unit:'model time'},
+  {layer:'expansion',label:'Leading peak-to-peak radius change at A = 0.08',value:'(4/93)A² ≈ '+orbit.swing,unit:'model radius'},
+  ...shots.flatMap(s=>[{layer:'initial-data',label:'Starting radius · A = '+s.amplitude+', '+s.steps_per_quarter+' steps per quarter',value:String(s.initial_radius),unit:'model radius'},
+    {layer:'initial-data',label:'Period · A = '+s.amplitude+', '+s.steps_per_quarter+' steps per quarter',value:String(s.period),unit:'model time'}])
+];
+---
+<Figure figureId="V1" number="1" title="A triangle with a breathing radius"
+  caption="The radius trace shows the triangle changing size twice per field cycle. The vertical strokes show signed internal fields. The gray spokes connect each site to the center."
+  description="Three outer points form an equilateral triangle. A fourth point sits at the center. Solid traces show the small-amplitude expansion and dots show the numerical integration."
+  {rows}>
+  <div class="wave" data-wave data-shots={JSON.stringify(shots)}>
+    <Stage id="standing-stage" title="Standing wave on four sites" description="Amber points mark the outer sites. The blue point is the center." steps={displayedSteps} initial={motion.snapshot(0)} magnification={magnification} />
+    <div data-wave-params hidden>
+      <label for="wave-amplitude">Field amplitude <output for="wave-amplitude" data-a>0.080</output></label>
+      <input id="wave-amplitude" type="range" min="0" max="0.15" step="0.001" value="0.08" aria-describedby="wave-scope"/>
+    </div>
+    <p id="wave-scope">{scopeText(.08)}</p>
+    <p data-seed>{seedText(orbit)}. Initial radius {orbit.radius}, period {orbit.period}.</p>
+    <p data-method>Classical RK4 · 256 steps per quarter · Δt = {orbit.dt.toPrecision(7)} model time.</p>
+    <p data-swing>Leading peak-to-peak radius change (4/93)A² ≈ {orbit.swing.toPrecision(8)}.</p>
+    <p>The solid curves give the R-024 expansion. Dots show the integration in model units. The remaining terms have orders A⁴ in radius, A⁵ in field and A⁴ in relative angular frequency.</p>
+    <div class="trace-live" data-traces set:html={traces}></div>
+    <div class="trace-print" set:html={traces}></div>
+    <p hidden data-share><a data-share-frame href="#standing-wave">Link to this frame</a></p>
+    <p class="print-settings">Printed reference frame at A = 0.08. <span hidden data-print-live>The on-screen view when printed is available at <span data-print-url></span>.</span></p>
+  </div>
+</Figure>
+<script>
+  import {mountStage} from '../../components/figures/motion.ts';
+  import {trajectory,stageMotion,scopeText,seedText,displayedSteps,magnification,type Shot} from './model.ts';
+  for(const host of document.querySelectorAll<HTMLElement>('[data-wave]')) {
+    const get=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
+    const shots:Shot[]=JSON.parse(host.dataset.shots!);
+    const url=new URL(location.href);
+    const param=(name:string,fallback:number,max:number)=>{const input=url.searchParams.get(name);const v=input===null || input.trim()===''?fallback:Number(input);return Number.isFinite(v)&&v>=0&&v<=max?v:fallback;};
+    const slider=get<HTMLInputElement>('#wave-amplitude');slider.value=String(param('a',.08,.15));
+    let orbit=trajectory(Number(slider.value),shots),latest=0;
+    let restored=false,pending=0,lastWrite=-Infinity;
+    const traces=get('[data-traces]');
+    const cursor=(step:number)=>{const x=110+(500-110-16)*step/displayedSteps;for(const line of traces.querySelectorAll('[data-clock]')) {line.setAttribute('x1',String(x));line.setAttribute('x2',String(x));}};
+    function shareUrl(step:number,gain:number){
+      const next=new URL(location.href);
+      for(const [key,value,defaultValue] of [['a',orbit.A,.08],['frame',step,0],['scale',gain,magnification]] as const){
+        if(value===defaultValue)next.searchParams.delete(key);
+        else next.searchParams.set(key,String(value));
+      }
+      return next;
+    }
+    function writeUrl(){
+      clearTimeout(pending);pending=0;
+      if(get('[data-motion-stage]').dataset.playing==='true')return;
+      const next=shareUrl(latest,Number(get('[data-motion-stage]').dataset.gain));
+      if(next.href===location.href)return;
+      lastWrite=performance.now();
+      try{history.replaceState(history.state,'',next);}catch{ /* Sharing and the numerical figure remain usable when history is restricted. */ }
+    }
+    const address=(step:number,gain:number)=>{
+      latest=step;cursor(step);
+      const next=shareUrl(step,gain);next.hash='standing-wave';
+      get('[data-print-url]').textContent=next.href;
+      get<HTMLAnchorElement>('[data-share-frame]').href=next.href;
+      if(!restored || get('[data-motion-stage]').dataset.playing==='true' || shareUrl(step,gain).href===location.href)return;
+      const delay=450-(performance.now()-lastWrite);
+      if(delay<=0)writeUrl();
+      else if(!pending)pending=window.setTimeout(writeUrl,delay);
+    };
+    const stage=mountStage(get('[data-motion-stage]'),stageMotion(orbit),address);
+    if(!stage)continue;
+    let revision=0;
+    async function refreshTraces() {
+      const mine=++revision;
+      const {timeTraces}=await import('./traces.mjs');
+      if(mine!==revision)return;
+      traces.replaceChildren(...timeTraces(document,orbit));cursor(latest);
+    }
+    function updateText(){
+      get('[data-a]').textContent=orbit.A.toFixed(3);get('#wave-scope').textContent=scopeText(orbit.A);
+      get('[data-seed]').textContent=seedText(orbit)+'. Initial radius '+orbit.radius+', period '+orbit.period+'.';
+      get('[data-method]').textContent='Classical RK4 · '+orbit.resolution+' steps per quarter · Δt = '+orbit.dt.toPrecision(7)+' model time.';
+      get('[data-swing]').textContent='Leading peak-to-peak radius change (4/93)A² ≈ '+orbit.swing.toPrecision(8)+'.';
+    }
+    get('[data-wave-params]').hidden=false;
+    updateText();if(orbit.A!==.08)void refreshTraces();
+    stage.seek(param('frame',0,displayedSteps),param('scale',magnification,magnification));
+    restored=true;get('[data-share]').hidden=false;get('[data-print-live]').hidden=false;
+    slider.addEventListener('input',()=>{orbit=trajectory(Number(slider.value),shots);stage.update(stageMotion(orbit));updateText();void refreshTraces();});
+  }
+</script>
+<style is:global>
+  .wave {padding:clamp(.6rem,2vw,1.1rem)}
+  .wave p {font-size:.9rem;line-height:1.5;margin:.75rem 0}
+  .wave label {display:block}
+  .wave input[type=range]{width:100%;min-height:32px}
+  #wave-amplitude {background:repeating-linear-gradient(135deg,transparent,transparent 5px,var(--border-strong) 5px,var(--border-strong) 6px)}
+  .wave-trace{display:block;width:100%;height:auto;color:var(--text-primary)}
+  .wave-trace text{white-space:pre}
+  @media(max-width:600px){.wave-trace text{font-size:18px}}
+  .trace-print,.print-settings{display:none}
+  @media print { .trace-live,[data-wave-params],[data-share],.wave [data-method],.wave [data-seed],.wave [data-swing],.wave #wave-scope {display:none} .trace-print,.print-settings{display:block} }
+</style>
