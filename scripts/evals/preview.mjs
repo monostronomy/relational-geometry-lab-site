@@ -12,6 +12,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.ttf
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fixtureOrigin='https://reader.test';
 const redirectPath='/proofs/CP-005-standing.md';
+const missingPath='/absent-reader-page-for-verification';
 const capture=(folder,file,value)=>writeFileSync(join(folder,file),JSON.stringify(value,null,2)+'\n');
 
 function responseRules(dist){
@@ -32,7 +33,9 @@ function responseRules(dist){
     for(const {pattern,headers} of rules){
       // reader.test is a local preview fixture. Provider hostname rules are checked on the hosted deployment.
       if(pattern.startsWith('https:'))continue;
-      if(pattern===path || pattern.endsWith('*') && path.startsWith(pattern.slice(0,-1)))Object.assign(result,headers);
+      if(pattern===path || pattern.endsWith('*') && path.startsWith(pattern.slice(0,-1))) {
+        for(const [key,value] of Object.entries(headers))result[key]=result[key]?result[key]+', '+value:value;
+      }
     }
     return result;
   }};
@@ -51,7 +54,10 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
       if(hosted)return route.continue();
       if(rules.redirects.has(path))return route.fulfill({status:301,headers:{location:rules.redirects.get(path)}});
       const file=path.slice(1)+(path.endsWith('/')?'index.html':'');
-      if(!files.includes(file)){errors.push(path);return route.fulfill({status:404,body:''});}
+      if(!files.includes(file)){
+        if(path!==missingPath)errors.push(path);
+        return route.fulfill({status:404,contentType:'text/html',body:readFileSync(join(dist,'404.html')),headers:rules.headers(path)});
+      }
       return route.fulfill({body:readFileSync(join(dist,file)),contentType:types[extname(file)],headers:rules.headers(path)});
     });
     ctx.on('request',request=>{
@@ -63,7 +69,9 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
       const path=new URL(response.url()).pathname,initiator=action;
       if(response.status()===301)return;
       responses.push((async()=>{
-        const headers=new Headers(await response.allHeaders());assertPolicy(headers,path);
+        const headers=new Headers(await response.allHeaders());
+        if(path===missingPath)assert.equal(response.status(),404);
+        else {assert.equal(response.status(),200,path);assertPolicy(headers,path);}
         assert.equal(headers.has('set-cookie'),false,path);
         if(hosted && routes.includes(path))assert.match(headers.get('x-robots-tag')??'',/noindex/i);
         const size=await response.request().sizes();
@@ -139,9 +147,13 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
     await page.goto(origin+(hosted?redirectPath:rules.redirects.get(redirectPath))+'#constructing-a-periodic-orbit');
     assert.equal(new URL(page.url()).pathname,routes[1]);assert.equal(new URL(page.url()).hash,'#constructing-a-periodic-orbit');
     assert.equal(await page.locator('#constructing-a-periodic-orbit').count(),1);
+    action='missing page';
+    const missing=await page.goto(origin+missingPath);assert.equal(missing.status(),404);
+    assert.equal(await page.getByRole('heading',{level:1}).innerText(),'Page not found');
+    assert.ok((await page.locator('footer').innerText()).includes(manifest.lab.commit));
     await page.waitForLoadState('networkidle');await Promise.all(responses);
     assert.deepEqual(errors,[]);
-    capture(evidence,prefix+'-crawl.json',{origin,trace,scans,screens});
+    capture(evidence,prefix+'-crawl.json',{origin,siteCommit:manifest.siteCommit,labCommit:manifest.lab.commit,trace,scans,screens});
     return {routes,requests:trace.length,scans,screens};
   } finally{await browser.close();}
 }
@@ -154,6 +166,9 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   assert.ok(inventory.length<=20000 && inventory[0].bytes<=25*1024*1024);
   record('static-files','Only the three reader pages and static files, within the Pages Free limits',{files:files.length,largest:inventory[0]});
   const manifest=JSON.parse(readFileSync(join(dist,'build.json')));
+  const redirects=responseRules(dist).redirects;
+  assert.equal(redirects.get(redirectPath),routes[1]);assert.equal(redirects.get('/experiments/EXP-003'),routes[2]);
+  for(const [from,to] of redirects){assert.ok(routes.includes(to),from);assert.ok(!redirects.has(to));}
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   assert.equal(manifest.siteCommit,git('rev-parse','HEAD'));assert.equal(manifest.siteDirty,false);
   assert.equal(manifest.lab.commit,git('ls-tree','HEAD','--','content/lab').split(/\s+/)[2]);
@@ -165,21 +180,19 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   if(localOnly)return;
   if(!process.env.RGL_PREVIEW_URL)return ['commit-specific Cloudflare Pages deployment','mono preview, accessibility and Pages settings review'];
   const origin=previewOrigin(process.env.RGL_PREVIEW_URL);
-  const expected=['build.json','evidence.json',...manifest.datasets.map(d=>d.path)];
-  for(const file of files){
-    const page=file==='index.html' || file.endsWith('/index.html');
-    const font=file.startsWith('fonts/') && /\.(ttf|woff2)$/.test(file);
-    const asset=file.startsWith('_astro/') && /\.(js|css|woff2)$/.test(file);
-    if(page || font || asset)expected.push(file);
-  }
+  const expected=files.filter(f=>!['_headers','_redirects','404.html'].includes(f));
   for(const file of expected){
     const path='/'+(file.endsWith('index.html') ? file.slice(0,-'index.html'.length) : file);
     const response=await fetch(origin+path,{redirect:'error',signal:AbortSignal.timeout(15000)});
     assert.equal(response.status,200,file);assertPolicy(response.headers,path);
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),hash(readFileSync(join(dist,file))),file);
   }
-  const redirect=await fetch(origin+redirectPath,{redirect:'manual',signal:AbortSignal.timeout(15000)});assert.equal(redirect.status,301);
-  assert.equal(new URL(redirect.headers.get('location'),origin).href,origin+routes[1]);
+  for(const [from,to] of responseRules(dist).redirects){
+    const redirect=await fetch(origin+from,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+    assert.equal(redirect.status,301,from);assert.equal(new URL(redirect.headers.get('location'),origin).href,origin+to);
+  }
+  const missing=await fetch(origin+missingPath,{redirect:'error',signal:AbortSignal.timeout(15000)});
+  assert.equal(missing.status,404);assert.equal(hash(Buffer.from(await missing.arrayBuffer())),hash(readFileSync(join(dist,'404.html'))));
   for(const enabled of [true,false])record(enabled?'hosted-preview':'hosted-no-script','Genuine Pages response headers, first-party assets and anchored navigation',await crawl({dist,files,evidence,origin,enabled,hosted:true}));
   if(!process.env.RGL_REVIEW_COMMENT)return ['mono preview, accessibility and Pages settings review'];
   const id=process.env.RGL_REVIEW_COMMENT;
@@ -193,5 +206,5 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   assert.equal(pr.head.repo.full_name,'monostronomy/relational-geometry-lab-site');assert.equal(pr.head.sha,manifest.siteCommit);
   const lines=comment.body.split(/\r?\n/).map(s=>s.trim());
   assert.ok(lines.includes('Accept slice 1 '+origin),'The review must accept this immutable preview');
-  record('owner-acceptance','mono recorded the hosted visual, accessibility and Pages settings review for this exact site and lab revision',{comment:comment.html_url,origin,site:manifest.siteCommit,lab:manifest.lab.commit});
+  record('owner-acceptance','mono accepted this exact hosted preview',{comment:comment.html_url,origin,site:manifest.siteCommit,lab:manifest.lab.commit});
 }

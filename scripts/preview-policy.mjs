@@ -17,6 +17,7 @@ export function filesUnder(root){
 }
 export function checkInputs(paths) {
   const pages=new Set(routes.map(r=>'src/pages/'+(r==='/'?'index':r.slice(1,-1))+'.astro'));
+  pages.add('src/pages/404.astro');
   for(const path of paths) {
     if(path.startsWith('src/pages/') && !pages.has(path) || /^(?:public\/|dist\/)?(?:functions(?:\/|$)|_worker\.js(?:\/|$)|_routes\.json$)|^wrangler\.(?:toml|jsonc?)$|^src\/middleware\./i.test(path))
       throw Error('Unexpected deployment entry '+path);
@@ -42,7 +43,8 @@ export function checkStatic(root,dist){
   checkInputs(files.map(f=>'dist/'+f));
   const inventory=new Set(files);
   const content=files.filter(f=>f.endsWith('.html'));
-  if(content.join()!==routes.map(r=>(r+'index.html').slice(1)).sort().join())throw Error('Expected exactly home, proof and experiment pages; found '+content.join(', '));
+  const expected=['404.html',...routes.map(r=>(r+'index.html').slice(1))].sort();
+  if(content.join()!==expected.join())throw Error('Expected home, proof, experiment and a 404 document; found '+content.join(', '));
   for(const file of content)inspectHTML(readFileSync(join(dist,file),'utf8'),file,inventory);
   return files;
 }
@@ -51,8 +53,11 @@ export function assertPolicy(headers,path) {
   const rules=new Map(csp.split(';').map(v=>v.trim().split(/\s+/)).filter(p=>p[0]).map(([key,...v])=>[key,v.join(' ')]));
   const required={"default-src":"'none'","script-src":"'self'","script-src-attr":"'none'","style-src":"'self'","style-src-attr":"'unsafe-inline'","font-src":"'self'","connect-src":"'self'","frame-ancestors":"'none'","object-src":"'none'","form-action":"'none'","base-uri":"'none'","img-src":"'self' data:"};
   if(rules.size!==Object.keys(required).length || Object.entries(required).some(([k,v])=>rules.get(k)!==v) || headers.get('x-content-type-options')!=='nosniff')throw Error(path+' has unexpected response policy');
-  const cache=headers.get('cache-control')??'';
-  if(path.startsWith('/_astro/') ? !cache.includes('immutable') || !cache.includes('max-age=31536000') : !cache.includes('max-age=0') || !cache.includes('must-revalidate'))throw Error(path+' has incorrect caching '+cache);
+  if(headers.get('referrer-policy')!=='no-referrer' || headers.get('x-frame-options')!=='DENY')throw Error(path+' missing document safety headers');
+  const cache=(headers.get('cache-control')??'').toLowerCase().split(',').map(v=>v.trim());
+  const directives=path.startsWith('/_astro/')?['immutable','max-age=31536000','public']:['max-age=0','must-revalidate','public'];
+  if(cache.sort().join()!==directives.sort().join())throw Error(path+' has incorrect caching '+cache.join(','));
+
 }
 export function previewOrigin(value) {
   const parsed=new URL(value);
