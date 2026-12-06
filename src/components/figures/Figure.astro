@@ -1,0 +1,75 @@
+---
+import {labData,validateRows,type Row} from '../../lib/labData.ts';
+interface Props {
+  figureId:string; number:string; title:string; caption:string; description:string;
+  rows:Row[];
+}
+const {number,title,caption,description,rows}=Astro.props;
+const {frame,manifest,commitBase}=await labData(Astro.props.figureId);
+const commit=manifest.lab.commit;
+const layerNames=Object.fromEntries(frame.layers.map(l=>[l.id,l.name]));
+const prefix='fig-'+frame.id.toLowerCase();
+validateRows(frame,layerNames,rows);
+const sources=[...new Map(frame.layers.flatMap(l=>l.sources).map(s=>[s.id,s] as const)).values()];
+const datasets=[...new Map(frame.layers.flatMap(l=>l.data ? [l.data] : []).map(d=>[d.path,d] as const)).values()];
+---
+<figure class="research-figure" data-figure={frame.id} data-evidence={frame.evidence} aria-labelledby={prefix+'-title'} aria-describedby={prefix+'-alt'}>
+  <header><p class="fig-index">Figure {number}</p><h2 id={prefix+'-title'}>{title}</h2></header>
+  <div class="fig-visual"><slot /></div>
+  <div id={prefix+'-alt'} class="sr-text">{description}
+    {frame.layers.map(l=><span>{layerNames[l.id]} · <span data-layer={l.id} data-evidence-surface="alternative">{l.evidence}</span>. </span>)}
+  </div>
+  <ul aria-label="Figure legend" class="fig-legend">{frame.layers.map(l=><li>{layerNames[l.id]} · <span data-layer={l.id} data-evidence-surface="legend">{l.evidence}</span></li>)}</ul>
+  <figcaption><p><strong data-frame-evidence>{frame.evidence}</strong> · {caption}</p><p class="figure-layers">{frame.layers.map((l,i)=><span>{i>0 && ' · '}{layerNames[l.id]} (<span data-layer={l.id} data-evidence-surface="caption">{l.evidence}</span>)</span>)}</p></figcaption>
+  <div class="figure-navigate" hidden data-point-nav>
+    <label for={prefix+'-point'}>Read a data point</label>
+    <input id={prefix+'-point'} type="range" min="0" max={rows.length-1} value="0" step="1"/>
+    <output aria-live="off" for={prefix+'-point'}></output>
+  </div>
+  <div class="sr-text" role="group" aria-label="Evidence by layer">{frame.layers.map(l=><p>{layerNames[l.id]} · <span data-layer={l.id} data-evidence-surface="reader">{l.evidence}</span>.</p>)}</div>
+  <details data-table><summary>Show data table</summary>
+    <div class="fig-table" tabindex="0" role="region" aria-label={title+' data table'}><table>
+      <caption>{title} · values and units</caption>
+      <thead><tr><th scope="col">Layer</th><th scope="col">Quantity</th><th scope="col">Value</th><th scope="col">Unit</th></tr></thead>
+      <tbody>{rows.map(row=>{ const layer=frame.layers.find(l=>l.id===row.layer)!;return <tr data-point><th scope="row">{layerNames[row.layer]} · <span data-layer={row.layer} data-evidence-surface="table">{layer.evidence}</span></th><td>{row.label}</td><td>{row.value}</td><td>{row.unit}</td></tr>;})}</tbody>
+    </table></div>
+  </details>
+  <p class="figure-sources">Sources {sources.map((source,i)=><span>{i>0 && ' · '}<a href={commitBase+'/'+source.path.split('/').map(encodeURIComponent).join('/')+'?plain=1#L'+source.line}>{source.id}</a></span>)}
+    {datasets.map(data=><span> · <a href={'/'+data.path}>{data.path.split('/').pop()}</a> ({data.license})</span>)} · <a href={commitBase.replace('/blob/','/tree/')}>Revision {commit.slice(0,12)}</a>
+  </p>
+</figure>
+<script>
+  for (const figure of document.querySelectorAll<HTMLElement>('figure[data-figure]')) {
+    const nav=figure.querySelector<HTMLElement>('[data-point-nav]'), points=figure.querySelectorAll<HTMLTableRowElement>('tr[data-point]');
+    const input=nav?.querySelector('input'), readout=nav?.querySelector('output');
+    if (!nav || !input || !readout || !points.length) continue;
+    function select() {
+      const row=points[Number(input!.value)]!;
+      const value=Array.from(row.cells,cell=>cell.textContent?.trim()).join(', ');
+      readout!.textContent=value;input!.setAttribute('aria-valuetext',value);
+    }
+    nav.hidden=false;input.addEventListener('input',select);select();
+    const table=figure.querySelector<HTMLDetailsElement>('details[data-table]');
+    if(table) {
+      let restore=false;
+      window.addEventListener('beforeprint',()=>{restore=!table.open;table.open=true;});
+      window.addEventListener('afterprint',()=>{if(restore)table.open=false;});
+    }
+  }
+</script>
+<style>
+  .research-figure {margin:2rem 0;padding:1rem 0;border-block:1px solid var(--border-strong);min-width:0;break-inside:avoid}
+  .research-figure h2 {margin:.25rem 0 .8rem}
+  .fig-index,.figure-sources,.figure-layers,.fig-legend {font-size:.82rem;line-height:1.55}
+  .fig-index {margin:0;font-family:var(--font-mono,monospace);color:var(--text-muted)}
+  .fig-visual {background:var(--figure-bg);color:var(--text-primary)}
+  .fig-legend {list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1rem}
+  .fig-table {overflow-x:auto} table {border-collapse:collapse}
+  th,td {font-variant-numeric:tabular-nums;text-align:left;padding:.35rem .6rem;border-bottom:1px solid var(--border-subtle)}
+  .sr-text {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .figure-navigate input {min-height:32px;min-width:32px;width:100%}
+  .research-figure summary {cursor:pointer;min-height:32px}
+  output {display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .figure-sources {overflow-wrap:anywhere}
+  @media print { details[data-table]::details-content {content-visibility:visible;display:block} details[data-table] > summary {display:none} .fig-table {overflow:visible} .fig-table td{overflow-wrap:anywhere} .figure-navigate {display:none} .fig-visual {background:white} }
+</style>

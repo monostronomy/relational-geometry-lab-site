@@ -1,0 +1,29 @@
+---
+import 'katex/dist/katex.min.css';
+import Reader from '../../layouts/Reader.astro';
+import Wave from '../../figures/standing-wave/Wave.astro';
+import Claim from '../../components/Claim.astro';
+import {proofContext,renderProof,standing} from '../../../scripts/proof.mjs';
+const context=await proofContext(undefined,import.meta.env.READER_MANIFEST);
+const proof=await renderProof(standing,context.prepared.get(standing),context);
+const items=[...proof.headings.filter(h=>h.depth===2).map(h=>({id:h.slug,title:h.text})),{id:'standing-wave',title:'A triangle with a breathing radius'}];
+---
+<Reader sourceHeading manifest={context.manifest} title={proof.headings[0].text} description="Read the construction of a periodic standing wave in the four-site model." {items}>
+  <div class="reader-section"><div class="section-copy"><article data-lab-proof={standing} set:html={proof.code}></article>
+    <p><a href={context.commitBase+'/'+standing}>Original proof at this revision</a></p></div>
+    <aside class="sidenote"><Claim entry={context.entries.get('R-024')!} entries={context.entries} commitBase={context.commitBase}/></aside>
+  </div>
+  <section class="reader-section" id="standing-wave"><div class="section-copy"><Wave/><p><a href="/experiments/exp-003/">Explore the recorded frequency shifts in EXP-003</a></p></div></section>
+</Reader>
+<style is:global>
+  .display-wrap {display:block;margin:1.25em 0}
+  .math-scroll, .code-block pre {display:block;max-width:100%;overflow-x:auto}
+  .math-scroll .katex-display {width:max-content;min-width:100%;margin:.3em 0}
+  .katex {font-size:1.08em}
+  .display-wrap button,.code-block button {font:inherit;font-size:.8125rem;min-height:24px}
+  .math-scroll .tag {font-variant-numeric:tabular-nums}
+  .link-row {display:block;margin-top:.4em;font-size:.9375rem}
+  .table-scroll {max-width:100%;overflow-x:auto}
+  .research-figure header {display:block}
+  @media print {.display-wrap button,.code-block button{display:none}.math-scroll,.code-block pre{overflow:visible}}
+</style>

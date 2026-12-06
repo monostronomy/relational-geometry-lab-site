@@ -1,0 +1,37 @@
+---
+import Figure from '../../components/figures/Figure.astro';
+import { labData } from '../../lib/labData.ts';
+import { frequencies, frequencyRows } from './series.mjs';
+import { coefficientChart,errorChart,limitChart } from './charts.mjs';
+const {dataFor}=await labData('V3');
+const result=frequencies(dataFor('samples'));
+const glyphs={circle:'●',square:'■',triangle:'▲',diamond:'◆','triangle-down':'▼'};
+---
+<Figure figureId="V3" number="3" title="Frequency shifts in five modes"
+  caption="These finite runs test the perturbation calculation. The separate confinement bounds apply at almost every sufficiently small amplitude. General all-time stability remains open. All phases are in turns and all model quantities are dimensionless."
+  description="Five panels compare recorded half-return frequency shifts with their analytic limits as amplitude decreases."
+  rows={frequencyRows(result)}>
+  <div class="frequency-panels">
+    {result.series.map(s=><section class="frequency-mode" data-mode={s.key}>
+      <h3><span aria-hidden="true" class="mode-marker" style={'color:var('+s.token+')'}>{glyphs[s.shape as keyof typeof glyphs]}</span> {s.name}</h3>
+      <p>Prediction <strong>{s.expression}</strong> ≈ {s.prediction.toPrecision(7)}</p>
+      <div set:html={coefficientChart(s)}></div>
+      <details class="frequency-zoom"><summary>Magnify the two smallest amplitudes</summary><div set:html={coefficientChart(s,true)}></div></details>
+    </section>)}
+    <section><h3>Distance from the prediction</h3><p>The vertical axis uses a logarithmic scale. At zero amplitude, outlined crosses show the extrapolated differences. Their colors identify the modes. The table gives each value by name.</p><ul class="mode-key">{result.series.map(s=><li><span aria-hidden="true" style={'color:var('+s.token+')'}>{glyphs[s.shape as keyof typeof glyphs]}</span> {s.name}</li>)}</ul><div set:html={errorChart(result.series)}></div></section>
+    <section><h3>Half-phase limits at zero amplitude</h3><div set:html={limitChart(result.series)}></div></section>
+  </div>
+</Figure>
+<p>The larger outline and smaller filled center show the 128-step and 256-step runs, respectively. Each step count is per quarter period. Across the five half-return modes the largest phase difference between resolutions is {result.halfSpread.toExponential(4)} turns. Dividing a small phase difference by A² can make the two resolutions distinguishable in the error plot. A closer sample at one amplitude alone does not establish a more accurate integration. For the separate full-return shear comparison the largest separation is {result.phaseSpread.toExponential(4)} turns. The full-return prediction is 1555/42408 and its extrapolation is {result.fullExtrapolated}. The five panels use half returns.</p>
+<style is:global>
+  .frequency-panels {padding:clamp(.6rem,2vw,1.25rem);color:var(--text-primary)}
+  .frequency-panels section + section {border-top:1px solid var(--border-subtle);margin-top:1.1rem;padding-top:.8rem}
+  .frequency-panels h3 {margin:.3rem 0 .2rem}
+  .frequency-panels p {font-size:.9rem;margin:0 0 .4rem}
+  .frequency-panels .frequency-chart {display:block;width:100%;max-width:100%;height:auto}
+  .frequency-chart text,.frequency-chart tspan {white-space:pre}
+  .mode-key {list-style:none;display:flex;flex-wrap:wrap;gap:.2rem 1rem;padding:0;font-size:.88rem}
+  .mode-marker {font-family:system-ui,sans-serif}
+  @media print { .frequency-zoom::details-content {content-visibility:visible;display:block} .frequency-zoom summary {display:none} }
+  @media (max-width:600px) { .frequency-chart text {font-size:18px} .frequency-panels section:last-child .frequency-chart text {font-size:16px} }
+</style>

@@ -1,0 +1,23 @@
+@media print {
+  html:root:not([data-theme]), html:root[data-theme][data-base] {
+    color-scheme: light; --font-scale: 1; --canvas: white; --canvas-sunken: #f3f4f6;
+    --surface: white; --figure-bg: white; --read-text: #2b3240; --text-primary: #111827;
+    --series-1: #1448C4;
+  --series-2: #C76E0B;
+  --series-3: #0B8F7C;
+  --series-4: #6A2150;
+  --series-5: #A8140C;
+  --series-ref: #4B5563;
+  --div-1: #1448C4; --div-2: #5881D5; --div-3: #9CB3E2; --div-4: #E3E5EA;
+  --div-5: #C9B0A3; --div-6: #AD7D5E; --div-7: #8E4A0C;
+    --border-subtle: #d5d9e2; --border-strong: #b4b9c4; --border-control: #7d8392;
+    --text-muted: #4b5563; --text-secondary: #2b3240; --accent-text: #374151;
+  }
+  .topbar, .toc, .skip-link, .reference-preview, .copy-button, .screen-only { display: none !important; }
+  .reading-grid, .prose header, .reader-section, .explorer { display: block; height: auto; max-width: none; padding: 0; }
+  .sidenote { margin-block: .5em; }
+  .scroll-box, pre { overflow: visible; }
+  .provenance { padding: 0; margin-top: 1.5em; }
+  figure { break-inside: avoid; }
+  .prose a[href^="https://"]::after { content: " (" attr(href) ")"; overflow-wrap: anywhere; font-size: .8em; }
+}

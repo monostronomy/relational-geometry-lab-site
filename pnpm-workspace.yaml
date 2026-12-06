@@ -1,0 +1,9 @@
+packages:
+  - '.'
+minimumReleaseAge: 10080
+strictDepBuilds: true
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+overrides:
+  # GHSA-238p-pmpm-9mq7 affects KaTeX below 0.18.2. Use the aged direct rendering release.
+  'katex@>=0.11.0 <0.18.2': 0.19.1

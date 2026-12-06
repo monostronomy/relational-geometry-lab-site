@@ -1,0 +1,3 @@
+[submodule "content/lab"]
+	path = content/lab
+	url = https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB.git

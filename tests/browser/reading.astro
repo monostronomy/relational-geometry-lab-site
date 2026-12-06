@@ -1,0 +1,21 @@
+---
+import { readFileSync } from 'node:fs';
+import Reader from '../../src/layouts/Reader.astro';
+import ReadingSection from '../../src/components/ReadingSection.astro';
+const paragraphs = ['CP-002', 'CP-005-destinations', 'CP-005-floquet', 'CP-006-section']
+  .flatMap(file => readFileSync('content/lab/proofs/' + file + '.md', 'utf8').split('\n'))
+  .filter(s => s.length > 145 && /^[A-Z]/.test(s) && !/[\$|\[\]{}*\\]/.test(s));
+const items = [{ id: 'proof', title: 'Proof excerpts' }, { id: 'example', title: 'Example' }];
+---
+<Reader title="Reading layout sample" description="Reading layout evaluation with excerpts from four lab proofs." items={items}>
+  <ReadingSection id="proof" title="Proof excerpts">
+    <p><a href="#example" data-preview="A reversible standing wave in the four-site model.">R-024</a></p>
+    {paragraphs.map(p => <p data-measure>{p}</p>)}
+    <p slot="note">These excerpts from CP-002, CP-005 and CP-006 supply ordinary proof prose for the line-length check.</p>
+  </ReadingSection>
+  <ReadingSection id="example" title="Example">
+    <div class="scroll-box" tabindex="0" role="region" aria-label="Equation, scrolls sideways"><pre><code id="copy-source">{'r(t) = ' + Array(35).fill('cos(t)').join(' + ')}</code></pre></div>
+    <button class="copy-button" data-copy="copy-source" type="button" hidden>Copy code</button><span role="status"></span>
+    <div class="scroll-box" tabindex="0" role="region" aria-label="Experiment table, scrolls sideways"><table><caption>Evaluation values</caption><thead><tr>{Array.from({length: 20}, (_, i) => <th scope="col">Mode {i + 1}</th>)}</tr></thead><tbody><tr>{Array.from({length: 20}, (_, i) => <td>{i}</td>)}</tr></tbody></table></div>
+  </ReadingSection>
+</Reader>
