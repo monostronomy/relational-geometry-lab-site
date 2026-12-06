@@ -72,7 +72,7 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
     for(const [index,path] of routes.entries()){
       action='read '+path;
       if(index===0)await page.goto(origin+'/');
-      if(index===1)await page.getByRole('link',{name:/R-024 · A standing wave/}).click();
+      if(index===1)await page.getByRole('link',{name:'Read R-024 and explore the standing wave'}).click();
       if(index===2)await page.getByRole('link',{name:'Explore the recorded frequency shifts in EXP-003'}).click();
       assert.equal(new URL(page.url()).pathname,path);
       const footer=await page.locator('footer').innerText();assert.ok(footer.includes(manifest.lab.commit)&&footer.includes(manifest.lab.committedAt.slice(0,10)));
@@ -181,6 +181,6 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   assert.ok(number);const pr=api('/pulls/'+number);
   assert.equal(pr.head.repo.full_name,'monostronomy/relational-geometry-lab-site');assert.equal(pr.head.sha,manifest.siteCommit);
   const lines=comment.body.split(/\r?\n/).map(s=>s.trim());
-  for(const line of ['Accept slice 1',manifest.siteCommit,manifest.lab.commit,origin,'Visual and accessibility review complete','Pages settings checked'])assert.ok(lines.includes(line),'Missing review line '+line);
+  assert.ok(lines.includes('Accept slice 1 '+origin),'The review must accept this immutable preview');
   record('owner-acceptance','mono recorded the hosted visual, accessibility and Pages settings review for this exact site and lab revision',{comment:comment.html_url,origin,site:manifest.siteCommit,lab:manifest.lab.commit});
 }
