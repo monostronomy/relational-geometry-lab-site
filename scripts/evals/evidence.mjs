@@ -5,7 +5,7 @@ import { auditPage, checkWording, proofSignatures } from '../publication.mjs';
 import { proofContext } from '../proof.mjs';
 import { evidenceIndex } from '../evidence.mjs';
 import spec from '../../src/content/figures.json' with {type:'json'};
-import { badges } from '../../src/content/evidence.ts';
+import { badges, claimView } from '../../src/content/evidence.ts';
 
 export async function evaluateEvidence({root,record}) {
   const context = await proofContext(root);
@@ -21,6 +21,10 @@ export async function evaluateEvidence({root,record}) {
   assert.equal(claims.get('R-024').result,true);
   assert.equal(claims.get('FAIL-003').badge,'Failure');
   assert.ok(claims.get('R-030').partialAnswers.includes('Q-018'));
+  const entries = new Map(context.entries);
+  entries.set('Q-018',{...entries.get('Q-018'),disposition:{status:'partial'}});
+  const multi = {...entries.get('R-030'), statement:{text:'A partial answer to Q-018 and Q-031.'}};
+  assert.deepEqual(claimView(multi,entries).partialAnswers,['Q-018','Q-031']);
   assert.ok(claims.get('R-030').reviewPaths.length);
   assert.equal(claims.get('R-030').formal,'none recorded');
   assert.equal(claims.get('SPEC-001').result,false);
@@ -38,6 +42,17 @@ export async function evaluateEvidence({root,record}) {
   changed('missing-key',s=>s.figures[1].layers[1].keys.push('measurements.*.notRecorded'),/V3: samples missing or nonnumeric data\/EXP-003\.json#measurements\.\*\.notRecorded/);
   changed('browser-as-derived',s=>s.figures[0].layers[1].evidence='Derived',/V1: motion incompatible or missing evidence/);
   changed('unreleased-data',s=>s.figures[0].layers[3].dataset='EXP-404',/V1: initial-data needs a released dataset/);
+  changed('malformed-manifest',s=>delete s.sources,/expected sources and figures/);
+  changed('malformed-routes',s=>s.figures[0].routes='bad',/V1: invalid planned route/);
+  changed('malformed-keys',s=>s.figures[0].layers[3].keys='period',/V1: initial-data invalid dataset keys/);
+  changed('unknown-field',s=>s.figures[1].layers[0].datset='EXP-003',/V3 layer: invalid fields/);
+  changed('unused-source',s=>s.sources['unused']={},/unused source unused/);
+  changed('mixed-origins',s=>s.figures[1].layers[0].sources.push('EXP-003'),/V3: prediction requires DERIVED source, found EXP-003/);
+  const published = JSON.parse(readFileSync(join(root,'dist/evidence.json'),'utf8'));
+  const {pages,...emitted} = published;
+  assert.deepEqual(emitted,index);
+  assert.ok(pages.some(page=>page.attributedProofs === 1));
+  assert.equal(JSON.parse(readFileSync(join(root,'dist/build.json'),'utf8')).siteCommit,context.manifest.siteCommit);
   const trusted = await proofSignatures(context);
   const route = '/proofs/cp-005-standing/';
   const html = readFileSync(join(root,'dist',route.slice(1),'index.html'),'utf8');
@@ -45,9 +60,18 @@ export async function evaluateEvidence({root,record}) {
   assert.ok(html.includes('implicit function theorem'));
   check(html);
   assert.throws(()=>check(html.replace('implicit function theorem','verified physical theory')),/source proof does not match/);
+  for (const modification of [
+    html.replace('<article data-lab-proof','<article hidden data-lab-proof'),
+    html.replace(/(<article data-lab-proof[^>]*>[\s\S]*?<a )href="[^"]+"/,'$1href="#different"'),
+    html.replace('</article>','<hr></article>'),
+  ]) { assert.notEqual(modification,html); assert.throws(()=>check(modification),/source proof does not match/); }
   for (const snippet of [
     '<p>PR<strong>OVEN</strong> in nature</p>', '<span data-preview="Verified in a browser">hover</span>',
     '<svg><title>Proof confirms a hypothesis</title></svg>', '<img alt="a proven prediction">',
+    '<p>See<br>verified</p>','<p>The theorems apply</p>','<p>An example ver&shy;ified here</p>',
+    '<input type="button" value="Confirms a theory">','<input aria-valuetext="proven">',
+    '<script type="application/ld+json">{"description":"theorem"}</script>',
+    '<meta property="og:title" content="Theorems">',
     '<meta name="description" content="A new theorem">','<a aria-label="Verified prediction">Next</a>',
   ]) assert.throws(()=>check(html.replace('</body>',snippet+'</body>')),/site wording requires exact human approval/);
   assert.throws(()=>check(html.replace('</body>','<span data-lab-proof="fake">proven</span></body>')),/source proof does not match/);
@@ -57,13 +81,15 @@ export async function evaluateEvidence({root,record}) {
   check(html.replace('</body>',sentence+'</body>'),[fixture]);
   assert.throws(()=>check(html.replace('</body>',sentence.replace('the source','another source')+'</body>'),[fixture]),/site wording/);
   assert.throws(()=>checkWording(fixture.text,fixture.surface,[{...fixture,signedBy:'automation'}]),/human approval/);
-  record('published-wording','original proof and exact approved fixture pass; visible, metadata, ARIA, SVG, forged source and changed approval fail',{checked:8});
+  record('published-wording','original proof and exact approved fixture pass; visible, metadata, ARIA, SVG, forged source and changed approval fail',{proofStructure:true,metadata:true,linkedData:true,accessibleNames:true});
   const figure = index.figures.find(f=>f.id==='V1');
   const surfaces = ['caption','legend','table','alternative','reader'];
   const panel = '<figure data-figure="V1" data-evidence="Illustration">'+figure.layers.flatMap(layer=>surfaces.map(surface=>
     '<span data-layer="'+layer.id+'" data-evidence-surface="'+surface+'">'+layer.evidence+'</span>')).join('')+'</figure>';
   const insert = part => html.replace('</main>',part+'</main>');
   check(insert(panel));
+  assert.throws(()=>check(insert(panel.replace('<figure','<div').replace('</figure>','</div>'))),/V1 must use a figure element/);
+  assert.throws(()=>check(insert(panel.replace('>Derived</span>','>Possibly Derived</span>'))),/omits its evidence label/);
   assert.throws(()=>check(insert(panel.replace(' data-evidence="Illustration"',''))),/V1 has missing evidence/);
   assert.throws(()=>check(insert(panel.replace('data-evidence-surface="table"','data-evidence-surface="legend"'))),/V1 assumption missing table evidence/);
   assert.throws(()=>check(insert(panel.replace('>Illustration</span>','>Derived</span>'))),/V1 motion omits its evidence label/);

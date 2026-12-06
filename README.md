@@ -18,7 +18,7 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
-SITE-005 checks how the reader labels claims and figures. Each build writes `/evidence.json` with the original statement fingerprints, open questions, research classifications, dataset keys, licenses and review status. After `pnpm build` run `node scripts/evaluate.mjs SITE-005` to check figure mutations, changes to lab quotations and unsupported assertions in site copy.
+SITE-005 checks how the reader labels claims and figures. Each build writes `/evidence.json` with fingerprints for the six figure sources, plus claim dispositions, classifications, dataset keys, licenses and review references. Its routes describe planned figure placements. After `pnpm build` run `node scripts/evaluate.mjs SITE-005` to check figure mutations, changes to lab quotations and unsupported assertions in site copy.
 
 SITE-003 adds the standing-wave proof at `/proofs/cp-005-standing/` with offline, build-time KaTeX, accessible MathML, scoped equation numbers and pinned citations. Run `node scripts/evaluate.mjs SITE-003` to replay the proof, invalid references and Chromium reading checks. Run from a recursive clone with Chrome installed. The browser reads all 68 expressions in R-024 with JavaScript disabled. The corpus evaluation checks 3,020 expressions across 39 documents at CP-007. Publishing a page with a missing citation, unsupported markup or an image without a local licensed asset stops the build at the source line.
 

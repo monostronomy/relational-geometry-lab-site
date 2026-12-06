@@ -3,15 +3,17 @@ import { join, relative } from 'node:path';
 import { parse, parseFragment } from 'parse5';
 import { renderProof, standing } from './proof.mjs';
 
-const restricted = /\b(?:proved|proven|theorem|confirms|verified)\b/i;
-const textAttributes = new Set(['alt','aria-label','aria-description','title','placeholder','data-preview']);
+const restricted = /\b(?:prov(?:e|es|ed|en|ing)|theorems?|confirm(?:s|ed|ing)?|verif(?:y|ies|ied|ying))\b/i;
+const wordBreak = new Set(['br','hr','img','input','wbr']);
+const exceptions = []; // Each future entry needs mono's exact text and sign-off in its reviewed change.
+const textAttributes = new Set(['alt','aria-label','aria-description','title','placeholder','data-preview','label','aria-roledescription','aria-valuetext','aria-placeholder']);
 const blockTags = new Set(['html','head','body','header','nav','main','article','section','footer','figure','figcaption','p','h1','h2','h3','h4','h5','h6','ul','ol','li','table','thead','tbody','tr','td','th','dl','dt','dd','div','aside','summary','title','desc','label','button','option','pre']);
 const attribute = (node, key) => node.attrs?.find(a => a.name === key)?.value;
 const children = node => node.childNodes ?? [];
 const normalized = text => text.replace(/\s+/g,' ').trim();
 
 export function checkWording(text, surface, approvals = []) {
-  if (!restricted.test(text)) return;
+  if (!restricted.test(text.replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g,''))) return;
   if (approvals.some(entry => entry.text === text && entry.surface === surface && entry.reason?.trim() && entry.source?.trim() && entry.signedBy === 'mono')) return;
   throw new Error(surface+': site wording requires exact human approval: '+text);
 }
@@ -22,25 +24,19 @@ function visible(node) {
   return children(node).map(visible).join('');
 }
 
-// Compare the proof's visible text and all text-bearing attributes to an
-// independent rendering of the pinned Markdown. A source marker alone grants
-// no exemption to summaries, captions, popovers or inserted visitor copy.
-function copySignature(root) {
-  const attributes = [];
-  function visit(node) {
-    for (const {name,value} of node.attrs ?? []) if (textAttributes.has(name)) attributes.push([node.tagName,name,value]);
-    children(node).forEach(visit);
-  }
-  visit(root);
-  const words = [];
-  function textNodes(node) {
-    if (node.nodeName === '#text') {
-      const value = normalized(node.value);
-      if (value) words.push(value);
-    } else children(node).forEach(textNodes);
-  }
-  textNodes(root);
-  return JSON.stringify([words,attributes]);
+// Compare emitted content with a fresh rendering from the pinned source. Astro can
+// collapse inter-element whitespace. Preserve it inside preformatted source.
+function proofTree(node, literal = false) {
+  if (node.nodeName === '#text') return literal ? node.value : normalized(node.value);
+  const tag = node.tagName ?? node.nodeName;
+  const exact = literal || ['pre','code','annotation','math'].includes(tag) || (attribute(node,'id') ?? '').startsWith('latex-source-');
+  return [tag,node.namespaceURI ?? '',(node.attrs ?? []).map(a=>[a.namespace ?? '',a.name,a.value]).sort(),
+    children(node).map(c=>proofTree(c,exact)).filter(v=>v !== '')];
+}
+const proofContents = node => JSON.stringify(children(node).map(child=>proofTree(child)).filter(v=>v !== ''));
+function jsonText(value, inspect) {
+  if (typeof value === 'string') inspect(value);
+  else if (value && typeof value === 'object') Object.values(value).forEach(v=>jsonText(v,inspect));
 }
 
 export function auditPage(html, route, context, index, trustedProofs, approvals = []) {
@@ -51,16 +47,27 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
   function inspect(node, surface, buffer) {
     const tag = node.tagName;
     if (node.nodeName === '#text') { buffer.push(node.value); return; }
+    if (tag === 'script' && attribute(node,'type') === 'application/ld+json') {
+      jsonText(JSON.parse(children(node).map(c => c.value ?? '').join('')),text=>checkWording(text,route+' JSON-LD',approvals));
+    }
     if (['script','style','template'].includes(tag)) return;
     if (tag === 'footer' && (attribute(node,'class') ?? '').split(/\s+/).includes('provenance')) footer=node;
     if (tag === 'a') links.add(attribute(node,'href'));
     const proof = attribute(node,'data-lab-proof');
     if (proof !== undefined) {
       const expected = trustedProofs.get(route);
-      if (!expected || proof !== expected.path || copySignature(node) !== expected.signature || ++proofCount !== 1) throw new Error(route+': source proof does not match pinned '+proof);
+      if (!expected || tag !== 'article' || node.attrs.some(a=>a.name !== 'data-lab-proof') ||
+          proof !== expected.path || proofContents(node) !== expected.signature || ++proofCount !== 1) throw new Error(route+': source proof does not match pinned '+proof);
+      function sourceLinks(item) {
+        if (item.tagName === 'a') links.add(attribute(item,'href'));
+        if (item.tagName === 'figure' || attribute(item,'data-figure') !== undefined) throw new Error(route+': figures need a separate evidence frame outside the original proof');
+        children(item).forEach(sourceLinks);
+      }
+      sourceLinks(node);
       return;
     }
     const id = attribute(node,'data-figure');
+    if (id !== undefined && tag !== 'figure') throw new Error(route+': '+id+' must use a figure element');
     if (tag === 'figure') {
       const figure = figures.get(id);
       if (!figure || figure.evidence !== attribute(node,'data-evidence') || !figure.routes.includes(route)) throw new Error(route+': figure '+(id ?? '(missing)')+' has missing evidence or undeclared placement');
@@ -70,7 +77,7 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
         const layer = attribute(item,'data-layer');
         if (surface || layer) {
           const expected = figure.layers.find(l => l.id === layer);
-          if (!expected || !normalized(visible(item)).includes(expected.evidence)) throw new Error(route+': '+id+' '+layer+' omits its evidence label');
+          if (!expected || normalized(visible(item)) !== expected.evidence) throw new Error(route+': '+id+' '+layer+' omits its evidence label');
           marks.set(layer+':'+surface,true);
         }
         children(item).forEach(findMarks);
@@ -81,10 +88,11 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
       }
     }
     for (const a of node.attrs ?? []) {
-      if (textAttributes.has(a.name) || tag === 'meta' && ['description','og:description'].includes(attribute(node,'name') ?? attribute(node,'property')) && a.name === 'content') {
+      if (textAttributes.has(a.name) || tag === 'meta' && a.name === 'content' || tag === 'input' && a.name === 'value' && ['button','submit','reset'].includes(attribute(node,'type'))) {
         checkWording(a.value,route+' '+tag+'@'+a.name,approvals);
       }
     }
+    if (wordBreak.has(tag)) buffer.push(' ');
     if (blockTags.has(tag)) {
       const content = [];
       for (const child of children(node)) inspect(child,tag,content);
@@ -110,7 +118,7 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
 
 export async function proofSignatures(context) {
   const page = await renderProof(standing,context.prepared.get(standing),context);
-  return new Map([[context.routes.get(standing),{path:standing,signature:copySignature(parseFragment(page.code))}]]);
+  return new Map([[context.routes.get(standing),{path:standing,signature:proofContents(parseFragment(page.code))}]]);
 }
 
 export async function auditOutput(dist, context, index) {
@@ -122,7 +130,7 @@ export async function auditOutput(dist, context, index) {
       if (item.isDirectory()) visit(path);
       else if (item.name.endsWith('.html')) {
         const route = '/'+relative(dist,path).replace(/index\.html$/,'');
-        pages.push(auditPage(readFileSync(path,'utf8'),route,context,index,trusted));
+        pages.push(auditPage(readFileSync(path,'utf8'),route,context,index,trusted,exceptions));
       }
     }
   }
