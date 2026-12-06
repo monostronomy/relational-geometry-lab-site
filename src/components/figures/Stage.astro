@@ -6,17 +6,19 @@ if (!Number.isFinite(magnification) || magnification < 1 || !Number.isSafeIntege
 ---
 <div class="motion-stage" id={id} data-motion-stage data-magnification={magnification} data-step="0">
   <div class="stage-image">
-    <svg data-still viewBox={'0 0 '+stageWidth+' '+stageHeight} role="img" aria-labelledby={id+'-title '+id+'-description'}>
+    <svg data-still viewBox={'0 0 '+stageWidth+' '+stageHeight} role="img" aria-labelledby={id+'-title'} aria-describedby={id+'-description'}>
       <title id={id+'-title'}>{title}</title><desc id={id+'-description'}>{description} {initial.readout}</desc>
       {initial.strokes.map(line=><polyline fill="none" stroke={'var('+line.ink+')'} stroke-width={line.width ?? 2} stroke-dasharray={line.dashed ? '5 4' : undefined} points={line.points.map(p=>position(p,magnification).join(',')).join(' ')} />)}
-      {initial.marks.map(p=><circle cx={position(p,magnification)[0]} cy={position(p,magnification)[1]} r={p.radius} stroke={'var('+p.ink+')'} fill={p.hollow ? 'var(--figure-bg)' : 'var('+p.ink+')'}><title>{p.name}</title></circle>)}
+      {initial.marks.map(p=><circle cx={position(p,magnification)[0]} cy={position(p,magnification)[1]} r={p.radius} stroke-width="1.5" stroke={'var('+p.ink+')'} fill={p.hollow ? 'var(--figure-bg)' : 'var('+p.ink+')'}><title>{p.name}</title></circle>)}
     </svg>
-    <canvas hidden aria-hidden="true" width={stageWidth} height={stageHeight}></canvas>
+    <canvas hidden role="img" aria-label={title} aria-describedby={id+'-meaning '+id+'-readout'} width={stageWidth} height={stageHeight}></canvas>
     <span class="stage-hud"><span data-gain>Displacement ×{magnification}</span></span>
   </div>
-  <p data-stage-readout>{initial.readout}</p>
+  <span class="visually-hidden" id={id+'-meaning'}>{description}</span>
+  <p id={id+'-readout'} data-stage-readout aria-live="polite" aria-atomic="true">{initial.readout}</p>
   <p class="stage-print">Initial frame · Displacement ×{magnification} · {initial.readout}</p>
   <div data-transport hidden>
+    <p hidden data-reduced>Reduced motion is on. Use the frame slider to explore.</p>
     <div class="stage-buttons">
       <button type="button" data-play>Play</button><button type="button" data-step-once>Step</button>
       <button type="button" data-reset>Reset</button>
@@ -27,6 +29,7 @@ if (!Number.isFinite(magnification) || magnification < 1 || !Number.isSafeIntege
   </div>
 </div>
 <style>
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .stage-image { position:relative; background:var(--figure-bg); }
   .stage-image canvas,.stage-image svg { width:100%; aspect-ratio:2/1; display:block; }
   .motion-stage [hidden],.stage-print {display:none}

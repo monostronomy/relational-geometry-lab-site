@@ -3,7 +3,7 @@ interface Props { id:string; title:string; description:string; width:number; hei
 const {id,title,description,width,height}=Astro.props;
 if (!title.trim() || !description.trim() || !(width>0 && height>0)) throw new Error(id+' missing static diagram alternative or dimensions');
 ---
-<svg viewBox={'0 0 '+width+' '+height} role="img" aria-labelledby={id+'-title '+id+'-desc'} class="site-diagram" data-panel>
+<svg viewBox={'0 0 '+width+' '+height} role="img" aria-labelledby={id+'-title'} aria-describedby={id+'-desc'} class="site-diagram" data-panel>
   <title id={id+'-title'}>{title}</title><desc id={id+'-desc'}>{description}</desc><slot/>
 </svg>
 <style>.site-diagram {display:block;width:100%;height:auto;color:var(--text-primary);background:var(--figure-bg)}</style>

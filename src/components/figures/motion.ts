@@ -17,6 +17,7 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const nominal=Number(host.dataset.magnification);
   let model=initial, step=0, gain=nominal, animation=0, running=false, visible=false, previous=0, remainder=0;
+  scrub.max=String(model.steps);
   function draw() {
     const box=canvas.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) return;
@@ -43,7 +44,7 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
     onChange?.(step,gain);
   }
   function pause() {
-    running=false;cancelAnimationFrame(animation);play.textContent='Play';host.dataset.playing='false';
+    running=false;readout.setAttribute('aria-live','polite');cancelAnimationFrame(animation);play.textContent='Play';host.dataset.playing='false';
   }
   function frame(now:number) {
     if (!running) return;
@@ -56,18 +57,18 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
     if (running) {pause();return;}
     if (reduced.matches || !visible || document.hidden) return;
     if (step===model.steps) {step=0;draw();}
-    previous=performance.now();remainder=0;running=true;play.textContent='Pause';host.dataset.playing='true';animation=requestAnimationFrame(frame);
+    previous=performance.now();remainder=0;running=true;readout.setAttribute('aria-live','off');play.textContent='Pause';host.dataset.playing='true';animation=requestAnimationFrame(frame);
   });
   single.addEventListener('click',()=>{pause();step=Math.min(model.steps,step+1);draw();});
   scrub.addEventListener('input',()=>{pause();step=Number(scrub.value);draw();});
   get('[data-reset]').addEventListener('click',()=>{pause();step=0;gain=nominal;draw();});
   scale?.addEventListener('click',()=>{gain=gain===1 ? nominal : 1;draw();});
-  const preference=()=>{pause();play.disabled=reduced.matches;single.disabled=reduced.matches;};
+  const preference=()=>{pause();play.disabled=reduced.matches;single.disabled=reduced.matches;get('[data-reduced]').hidden=!reduced.matches;};
   preference();reduced.addEventListener('change',preference);
   new IntersectionObserver(([entry])=>{visible=Boolean(entry?.isIntersecting);if (!visible) pause();}).observe(host);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) pause();});
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-base','data-accent']});
-  new ResizeObserver(draw).observe(canvas);
+  new ResizeObserver(draw).observe(canvas,{box:'device-pixel-content-box'});
   canvas.hidden=false;still.setAttribute('hidden','');controls.hidden=false;draw();
   return { update(next:Motion) {pause();model=next;step=0;scrub.max=String(next.steps);draw();},
     seek(index:number,magnification=gain) {pause();step=Math.max(0,Math.min(model.steps,Math.round(index)));gain=magnification===1?1:nominal;draw();} };
