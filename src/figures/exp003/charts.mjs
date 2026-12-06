@@ -4,7 +4,7 @@ import {logFloor} from './series.mjs';
 
 function diagram(title,description,options) {
   const {document}=parseHTML('<html></html>');
-  const svg=Plot.plot({document,className:'frequency-chart',width:540,height:210,marginLeft:108,marginRight:20,marginBottom:40,marginTop:28,
+  const svg=Plot.plot({document,className:'frequency-chart',width:540,height:210,marginLeft:138,marginRight:20,marginBottom:40,marginTop:28,
     style:{fontSize:'13px'},ariaLabel:title,ariaDescription:description,...options});
   svg.querySelector('style')?.remove();svg.removeAttribute('style');
   for(const group of svg.querySelectorAll('g')) group.setAttribute('aria-hidden','true');
