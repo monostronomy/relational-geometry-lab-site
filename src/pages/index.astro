@@ -1,8 +1,9 @@
 ---
 import { readLab } from '../../scripts/lab.mjs';
+import Provenance from '../components/Provenance.astro';
 
-const { manifest } = readLab(process.cwd());
-const { lab, licenses } = manifest;
+const manifest: ReturnType<typeof readLab>['manifest'] = import.meta.env.READER_MANIFEST ?? readLab().manifest;
+const { lab } = manifest;
 ---
 <!doctype html>
 <html lang="en">
@@ -22,12 +23,7 @@ const { lab, licenses } = manifest;
       <h2>Recorded experiments</h2>
       <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
     </main>
-    <footer>
-      <p>{manifest.attribution}. Research revision <a href={lab.source}><code>{lab.commit}</code></a>
-        · <time datetime={lab.committedAt}>{lab.committedAt.slice(0, 10)}</time>.</p>
-      <p>Writing <a href={licenses.writing.source}>CC BY 4.0</a> · Code <a href={licenses.code.source}>MIT</a> ·
-        Released data <a href={licenses.data.source}>CC0 1.0</a> · <a href="/build.json">Build record</a></p>
-    </footer>
+    <Provenance manifest={manifest} />
   </body>
 </html>
 <style>
@@ -36,12 +32,12 @@ const { lab, licenses } = manifest;
   h1, h2 { line-height: 1.2; }
   h1 { font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -.035em; }
   h2 { margin-top: 2.5rem; font-size: 1.35rem; }
-  a { color: #4146a2; text-underline-offset: .18em; }
-  a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-  footer { margin-top: 4rem; padding-top: .8rem; border-top: 1px solid; font-size: .875rem; }
-  code { overflow-wrap: anywhere; }
+  a, :global(.provenance a) { color: #4146a2; text-underline-offset: .18em; }
+  a:focus-visible, :global(.provenance a:focus-visible) { outline: 2px solid currentColor; outline-offset: 3px; }
+  :global(.provenance) { margin-top: 4rem; padding-top: .8rem; border-top: 1px solid; font-size: .875rem; }
+  :global(.provenance code) { overflow-wrap: anywhere; }
   @media (prefers-color-scheme: dark) {
     :root { background: #090a0f; color: #c9cdd6; }
-    a { color: #b6baff; }
+    a, :global(.provenance a) { color: #b6baff; }
   }
 </style>
