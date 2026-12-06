@@ -3,7 +3,7 @@ export type Classification = typeof classifications[number];
 export type Source = { path: string; line: number; text: string };
 export type Document = { path: string; text: string };
 export type Exception = { id: string; title: string; classification: Classification; source: Source; reason: string };
-type Disposition = { status: 'open' | 'partial' | 'resolved'; wording: string; source: Source; currentSource?: Source };
+type Disposition = { status: 'open' | 'partial' | 'resolved'; wording: string; source: Source; currentStatus?: 'open'; currentSource?: Source };
 export type Entry = {
   id: string; title: string; firstSentence: string; classification: Classification | null;
   source: Source; statement: Source; labelSource: Source | null; anchor: string; route: string; references: string[];
@@ -23,7 +23,7 @@ export function mentions(text: string): string[] {
   for (const m of prose.matchAll(idPattern)) {
     out.add(m[0]);
     const tail = prose.slice(m.index! + m[0].length);
-    const range = tail.match(/^(?:\s*–\s*|\s+(?:to|through)\s+)(?:([A-Z]+)-)?(\d{3})\b/);
+    const range = tail.match(/^\s*–\s*(?:([A-Z]+)-)?(\d{3})\b/) ?? tail.match(/^\s+(?:to|through)\s+([A-Z]+)-(\d{3})\b/);
     if (range && (!range[1] || range[1] === m[1])) {
       for (let n = Number(m[2]) + 1; n <= Number(range[2]); n++) out.add(m[1] + '-' + String(n).padStart(3, '0'));
     }
@@ -236,8 +236,11 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
   for (const entry of entries.values()) {
     entry.disposition = dispositions.get(entry.id) ?? null;
     const currentSource = explicitlyOpen.get(entry.id);
-    if (currentSource) entry.disposition = { wording:entry.disposition?.wording ?? currentSource.text,
-      source:entry.disposition?.source ?? currentSource, status:'open', currentSource };
+    if (currentSource) {
+      if (entry.disposition?.status === 'resolved') throw new Error(currentSource.path + ':' + currentSource.line + ' ' + entry.id + ': conflicting disposition with ' + entry.disposition.source.path + ':' + entry.disposition.source.line);
+      const recorded = entry.disposition ?? { wording:currentSource.text, source:currentSource, status:'open' };
+      entry.disposition = { ...recorded, currentStatus:'open', currentSource };
+    }
   }
   return { entries: [...entries.values()].sort((a, b) => a.id.localeCompare(b.id, 'en')), blocks, references };
 }

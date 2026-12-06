@@ -29,6 +29,7 @@ export function legacyEntries(docs) {
     const text = docs.find(d => d.path === path)?.text ?? '';
     const matches = text.split(/\r?\n/).map((text, i) => ({ text, line: i + 1, path })).filter(s => s.text.startsWith(prefix));
     const source = matches[0];
+    if (!source) throw new Error(path + ' ' + id + ': source prefix not found; review its evidence');
     if (matches.length !== 1 || createHash('sha256').update(source.text).digest('hex') !== hash) {
       throw new Error(path + ':' + (source?.line ?? 1) + ' ' + id + ': stale source exception; review its evidence');
     }

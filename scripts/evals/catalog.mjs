@@ -20,7 +20,8 @@ export function evaluateCatalog({ root, evidence, record }) {
     Array.from({ length: max }, (_, i) => prefix + '-' + String(i + 1).padStart(3, '0')));
   assert.deepEqual([...byId.keys()].sort(), expected.sort());
   for (const entry of catalog.entries) {
-    for (const source of [entry.source, entry.statement, entry.labelSource, entry.disposition?.currentSource, ...entry.reviewReferences].filter(Boolean)) assert.equal(sources.get(source.path)[source.line - 1], source.text);
+    for (const source of [entry.source, entry.statement, entry.labelSource, entry.disposition?.source, entry.disposition?.currentSource, ...entry.reviewReferences].filter(Boolean)) assert.equal(sources.get(source.path)[source.line - 1], source.text);
+    if (entry.disposition) assert.ok(entry.disposition.source.text.includes(entry.disposition.wording));
     assert.ok(entry.firstSentence && entry.title && entry.route.startsWith('/'));
     assert.equal(entry.anchor, entry.id.toLowerCase());
     assert.equal(entry.formalVerification, 'none recorded');
@@ -35,7 +36,7 @@ export function evaluateCatalog({ root, evidence, record }) {
   const expectedRecords = [
     ['R-001', 'SOURCE', ledger, null], ['DEF-007', 'DEFINITION', 'proofs/CP-004.md', null],
     ['R-024', 'DERIVED', 'proofs/CP-005-standing.md', null], ['R-030', 'DERIVED', 'proofs/CP-006-confinement.md', null],
-    ['Q-018', null, ledger, 'open'], ['Q-016', null, ledger, 'resolved'], ['Q-027', null, ledger, 'open'], ['Q-031', null, ledger, 'open'],
+    ['Q-018', null, ledger, 'partial'], ['Q-016', null, ledger, 'resolved'], ['Q-027', null, ledger, 'partial'], ['Q-031', null, ledger, 'open'],
     ['FAIL-003', 'FAILURE', ledger, 'open'], ['FAIL-006', 'FAILURE', 'proofs/CP-007-resonance.md', null],
     ['SPEC-001', 'SPECULATION', ledger, null], ['Q-001', 'CONJECTURE', ledger, 'open'],
     ['CE-003', 'COUNTEREXAMPLE', 'proofs/CP-005-flow.md', null], ['M-003', 'ASSUMPTION', 'models/M-003.md', null],
@@ -47,6 +48,8 @@ export function evaluateCatalog({ root, evidence, record }) {
   }
   assert.equal(byId.get('Q-016').disposition.wording, 'resolved near zero amplitude');
   assert.equal(byId.get('Q-018').disposition.wording, 'partial');
+  assert.equal(byId.get('Q-018').disposition.currentStatus, 'open');
+  assert.equal(byId.get('Q-027').disposition.currentStatus, 'open');
   assert.equal(byId.get('Q-027').disposition.currentSource.path, 'HANDOFF.md');
   assert.equal(byId.get('R-001').labelSource.text, 'Status: SOURCE + direct application of SRC-001 and SRC-002, not new mathematics.');
   assert.match(byId.get('R-002').labelSource.text, /not independently or formally verified/);
@@ -57,6 +60,7 @@ export function evaluateCatalog({ root, evidence, record }) {
   assert.deepEqual(byId.get('R-039').references, ['Q-029']);
   assert.match(byId.get('FAIL-003').disposition.wording, /for a law selecting the Euclidean spectral input/);
   assert.deepEqual(mentions('R-042 — 100 sites collapse'), ['R-042']);
+  assert.deepEqual(mentions('apply R-003 to 100 sites'), ['R-003']);
   for (const [id, route, anchor, line] of [
     ['R-001','/results/','r-001',71], ['R-024','/proofs/cp-005-standing/','r-024',1],
     ['DEF-007','/proofs/cp-004/','def-007',5], ['EXP-003','/experiments/exp-003/','exp-003',18],
@@ -100,10 +104,12 @@ export function evaluateCatalog({ root, evidence, record }) {
   reject('missing-badge', () => indexCorpus(changedBadge, legacy), /proofs\/CP-005-standing\.md:1 R-024: missing substantive classification/);
   const changedStatus = docs.map(doc => doc.path === ledger ? { ...doc, text:doc.text.replace('| Q-016 · resolved near zero amplitude', '| Q-016 · unreviewed status') } : doc);
   reject('unknown-disposition', () => indexCorpus(changedStatus, legacy), /relational_geometry_research_ledger\.md:237 Q-016: unknown disposition/);
+  const staleOpen = docs.map(doc => doc.path === ledger ? {...doc,text:doc.text.replaceAll('| Q-018 · partial |','| Q-018 · resolved |')} : doc);
+  reject('conflicting-disposition', () => indexCorpus(staleOpen, legacy), /HANDOFF\.md:9 Q-018: conflicting disposition/);
   const conflict = docs.map(doc => doc.path === 'reviews/CP-006.md' ? {...doc, text:doc.text.replace('**EXPERIMENT.**','**SPECULATION.**')} : doc);
   reject('contradictory-label', () => indexCorpus(conflict, legacy), /reviews\/CP-006\.md:20 EXP-003: conflicting classification/);
   writeFileSync(join(evidence, 'legacy-evidence.json'), JSON.stringify(legacy,null,2) + '\n');
 
   writeFileSync(join(evidence, 'catalog.json'), JSON.stringify(catalog.entries.map(({ id, classification, route, anchor, source, disposition }) =>
-    ({ id, classification, route, anchor, path: source.path, line: source.line, disposition: disposition?.wording ?? null })), null, 2) + '\n');
+    ({ id, classification, route, anchor, path: source.path, line: source.line, disposition })), null, 2) + '\n');
 }
