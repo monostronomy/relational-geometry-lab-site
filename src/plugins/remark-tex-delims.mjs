@@ -51,6 +51,7 @@ export async function prepareMarkdown(source, path) {
       closer = pair === '\\(' ? '\\)' : '\\]';
       emit(closer === '\\)' ? '$' : '$$',i,i+2); i+=2; continue;
     }
+    if (closer && source[i] === '$') throw new Error(path+':'+String(source.slice(0,i).split('\n').length)+': dollar inside alternate TeX delimiters');
     if (closer && pair === closer) {
       emit(closer === '\\)' ? '$' : '$$',i,i+2); closer=''; i+=2; continue;
     }
