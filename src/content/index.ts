@@ -2,11 +2,11 @@ export const classifications = ['SOURCE', 'DEFINITION', 'ASSUMPTION', 'DERIVED',
 export type Classification = typeof classifications[number];
 export type Source = { path: string; line: number; text: string };
 export type Document = { path: string; text: string };
-export type Exception = { id: string; classification: Classification; source: Source; reason: string };
-type Disposition = { status: 'open' | 'partial' | 'resolved'; wording: string; source: Source };
+export type Exception = { id: string; title: string; classification: Classification; source: Source; reason: string };
+type Disposition = { status: 'open' | 'partial' | 'resolved'; wording: string; source: Source; currentSource?: Source };
 export type Entry = {
   id: string; title: string; firstSentence: string; classification: Classification | null;
-  source: Source; statement: Source; anchor: string; route: string; references: string[];
+  source: Source; statement: Source; labelSource: Source | null; anchor: string; route: string; references: string[];
   disposition: Disposition | null; reviewReferences: Source[]; formalVerification: 'none recorded';
 };
 const ledger = 'relational_geometry_research_ledger.md';
@@ -23,7 +23,7 @@ export function mentions(text: string): string[] {
   for (const m of prose.matchAll(idPattern)) {
     out.add(m[0]);
     const tail = prose.slice(m.index! + m[0].length);
-    const range = tail.match(/^(?:\s*[–—]\s*|\s+(?:to|through)\s+)(?:([A-Z]+)-)?(\d{3})\b/);
+    const range = tail.match(/^(?:\s*–\s*|\s+(?:to|through)\s+)(?:([A-Z]+)-)?(\d{3})\b/);
     if (range && (!range[1] || range[1] === m[1])) {
       for (let n = Number(m[2]) + 1; n <= Number(range[2]); n++) out.add(m[1] + '-' + String(n).padStart(3, '0'));
     }
@@ -62,7 +62,7 @@ function firstSentence(text: string): string {
   const stop = /[.?!](?=\s|$)/g;
   // Keep mathematical decimals, URLs, inline formulae and abbreviations
   // inside a preview. The full original source line accompanies it.
-  const masked = text.replace(/\$[^$]+\$|\]\([^\s]*\)|\b(?:e\.g\.|i\.e\.)/g, s => ' '.repeat(s.length));
+  const masked = text.replace(/\$[^$]+\$|\]\([^\s]*\)|\b(?:e\.g\.|i\.e\.|pp?\.|[A-Z]\.(?=\s))/g, s => ' '.repeat(s.length));
   const end = stop.exec(masked);
   return (end ? text.slice(0, end.index + 1) : text).trim();
 }
@@ -71,25 +71,31 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
   const entries = new Map<string, Entry>();
   const references = new Map<string, Source[]>();
   const dispositions = new Map<string, Disposition>();
+  const explicitlyOpen = new Map<string, Source>();
+  const ledgerResults = new Map<string, { statement: Source; body: string; question: string }>();
   const blocks: { source: Source; classification: Classification }[] = [];
   const applied = new Set<string>();
 
-  function define(id: string, source: Source, label: Classification | null, title: string, statement = source, body = statement.text) {
+  function define(id: string, source: Source, label: Classification | null, title: string, statement = source, body = statement.text, labelSource = statement) {
     const previous = entries.get(id);
     if (previous) throw new Error(source.path + ':' + source.line + ' ' + id + ': duplicate target; first at ' + previous.source.path + ':' + previous.source.line);
-    const refs = mentions(source.text + ' ' + statement.text).filter(x => x !== id);
-    entries.set(id, { id, title, classification: label, source, statement, firstSentence: firstSentence(body),
+    const refs = mentions([source.text,statement.text,labelSource.text.startsWith('Status:') ? labelSource.text : ''].join(' ')).filter(x => x !== id);
+    entries.set(id, { id, title, classification: label, source, statement, labelSource: label ? labelSource : null, firstSentence: firstSentence(body),
       anchor: id.toLowerCase(), route: routeFor(source, id), references: refs, disposition: null,
       reviewReferences: [], formalVerification: 'none recorded' });
   }
 
-  for (const doc of documents) {
+  const ordered = [...documents].sort((a,b) => Number(b.path === ledger) - Number(a.path === ledger) || a.path.localeCompare(b.path,'en'));
+  for (const doc of ordered) {
     const lines = linesOf(doc);
     let section = '';
     let inherited = new Map<string, { label: Classification; statement: Source }>();
     for (const [i, s] of lines.entries()) {
       const t = s.text;
       if (!t.trim()) continue;
+      if (doc.path === 'HANDOFF.md' && t.startsWith('**Still open.**')) {
+        for (const m of t.matchAll(/\b((?:Q|FAIL)-\d{3}) (?:asks|needs)\b/g)) explicitlyOpen.set(m[1]!, s);
+      }
       for (const id of mentions(t)) {
         const locations = references.get(id) ?? [];
         locations.push(s);
@@ -122,8 +128,16 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
               if (!word) throw new Error(s.path + ':' + s.line + ' ' + id + ': missing substantive classification');
               label = requireLabel(word, typed ?? s, id);
             }
-            const stmt = kind === 'REV' || kind === 'DEF' ? intro : typed ?? inherited.get(id)?.statement ?? intro;
-            define(id, s, label, h[3]!, stmt, stmt.text.replace(/^\*\*[^*]+\*\*\s*/, ''));
+            const explicit = intro.text.match(/^\*\*([A-Z]+)\./);
+            if ((kind === 'EXP' || kind === 'DEF') && explicit && requireLabel(explicit[1]!, intro, id) !== label) {
+              throw new Error(intro.path + ':' + intro.line + ' ' + id + ': conflicting classification ' + explicit[1]);
+            }
+            const joint = inherited.get(id);
+            const result = joint ? ledgerResults.get(id) : null;
+            const stmt = result?.statement ?? (kind === 'REV' || kind === 'DEF' ? intro : typed ?? intro);
+            const body = result?.body ?? stmt.text.replace(/^\*\*[^*]+\*\*\s*/, '');
+            define(id, s, label, h[3]!, stmt, body, joint?.statement ?? (kind === 'DEF' ? s : stmt));
+            if (result) entries.get(id)!.references = [...new Set([result.question, ...mentions(firstSentence(result.body)).filter(x => x !== id)])];
           }
         }
         if (doc.path === ledger && /^((?:SRC|EXP|R)-\d{3})\s+—\s+/.test(section)) {
@@ -134,14 +148,18 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
           const status = body.find(l => l.text.startsWith('Status:'));
           const word = status?.text.match(/^Status:\s*([A-Z]+)/)?.[1] ?? '';
           const stmt = body.find(l => l.text.trim() && !l.text.startsWith('Status:')) ?? s;
-          define(id, s, requireLabel(word, status ?? s, id), section.split(' — ')[1]!, stmt);
+          // A leading author or organization followed by a period is part of
+          // the citation. Preserve the whole bibliographical line as preview.
+          define(id, s, requireLabel(word, status ?? s, id), section.split(' — ')[1]!, stmt, stmt.text, status ?? s);
+          if (id.startsWith('SRC-')) entries.get(id)!.firstSentence = stmt.text;
         }
       }
 
       const legacy = exceptions.filter(e => e.source.path === s.path && e.source.line === s.line);
       for (const e of legacy) {
         if (s.text !== e.source.text) throw new Error(s.path + ':' + s.line + ' ' + e.id + ': stale source exception');
-        define(e.id, s, e.classification, firstSentence(t), s, t.replace(/^\*\*[^*]+\*\*\s*/, ''));
+        define(e.id, s, e.classification, e.title, s, t.replace(/^\*\*[^*]+\*\*\s*/, ''));
+        if (!blocks.some(b => b.source === s && b.classification === e.classification)) blocks.push({source:s,classification:e.classification});
         applied.add(e.id);
       }
 
@@ -153,12 +171,12 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
         if (direct && !legacy.some(e => e.id === direct[1])) {
           const label = requireLabel(direct[2]!, s, direct[1]!);
           define(direct[1]!, s, label, firstSentence(tail), s, tail);
-          blocks.push({ source: s, classification: label });
+          if (!blocks.some(b => b.source === s && b.classification === label)) blocks.push({ source: s, classification: label });
         }
         const prefix = marker.match(/^([A-Z]+)(?=[\s.;·]|$)/);
         if (prefix && classifications.some(c => c === prefix[1])) {
           const label = requireLabel(prefix[1]!, s, section);
-          blocks.push({ source: s, classification: label });
+          if (!blocks.some(b => b.source === s && b.classification === label)) blocks.push({ source: s, classification: label });
           for (const pair of marker.matchAll(/\b([A-Z]+)\s+((?:R|DEF|SRC|CE|FAIL|EXP|M|SPEC)-\d{3})\b/g)) {
             define(pair[2]!, s, requireLabel(pair[1]!, s, pair[2]!), firstSentence(tail), s, tail);
           }
@@ -173,22 +191,28 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
         if (plain) {
           const [, id, kind, title, body] = plain;
           const label = kind === 'DEF' ? 'DEFINITION' : kind === 'FAIL' ? 'FAILURE' : kind === 'SPEC' ? 'SPECULATION' : title?.includes('CONJECTURE') ? 'CONJECTURE' : null;
+          const explicit = body!.match(/^\*\*([A-Z]+)\./);
+          if (explicit && requireLabel(explicit[1]!, s, id!) !== label) throw new Error(s.path + ':' + s.line + ' ' + id + ': conflicting classification ' + explicit[1]);
           define(id!, s, label, title ?? firstSentence(body!), s, body);
           if (kind === 'Q' && (label === 'CONJECTURE' || body!.startsWith('RESOLVED'))) {
             dispositions.set(id!, { status: label ? 'open' : 'resolved', wording: t, source: s });
           }
         }
-        const row = t.match(/^\|\s*(Q-\d{3}(?:\s+and Q-\d{3})?)\s*·\s*(resolved[^|]*|open|partial)\s*\|/i)
+        const row = t.match(/^\|\s*(Q-\d{3}(?:\s+and Q-\d{3})?)\s*·\s*([^|]+)\|/i)
           ?? t.match(/^- \*\*(Q-\d{3})\s*·\s*(resolved)\.\*\*/i);
         if (row) {
           const wording = row[2]!.trim();
+          const normalized = wording.toLowerCase();
+          if (!/^(?:resolved\b.*|open|partial)$/.test(normalized)) throw new Error(s.path + ':' + s.line + ' ' + row[1] + ': unknown disposition ' + wording);
           for (const id of mentions(row[1]!)) {
             const body = t.replace(row[0], '').replace(/\s*\|$/, '').trim();
+            const firstResult = body.match(/^(R-\d{3})\b/);
+            if (firstResult && row[1] === id) ledgerResults.set(firstResult[1]!, { statement:s, body, question:id });
             if (!entries.has(id)) define(id, s, null, firstSentence(body), s, body);
-            dispositions.set(id, { status: wording.startsWith('resolved') ? 'resolved' : wording === 'open' ? 'open' : 'partial', wording, source: s });
+            dispositions.set(id, { status: normalized.startsWith('resolved') ? 'resolved' : normalized === 'open' ? 'open' : 'partial', wording, source: s });
           }
         }
-        for (const item of t.matchAll(/\b(FAIL-\d{3}) remains open\b/g)) {
+        for (const item of t.matchAll(/\b(FAIL-\d{3}) remains open\b[^.]*\./g)) {
           dispositions.set(item[1]!, { status: 'open', wording: item[0], source: s });
         }
       }
@@ -206,8 +230,14 @@ export function indexCorpus(documents: Document[], exceptions: Exception[] = [])
   for (const [id, locations] of references) {
     const entry = entries.get(id);
     if (!entry) throw new Error(locations[0]!.path + ':' + locations[0]!.line + ' ' + id + ': unresolved ID');
-    entry.disposition = dispositions.get(id) ?? null;
-    entry.reviewReferences = locations.filter(s => s.path.startsWith('reviews/'));
+    entry.reviewReferences = locations.filter(s => s.path.startsWith('reviews/') &&
+      ![entry.source,entry.statement,entry.labelSource].some(def => def?.path === s.path && def.line === s.line));
+  }
+  for (const entry of entries.values()) {
+    entry.disposition = dispositions.get(entry.id) ?? null;
+    const currentSource = explicitlyOpen.get(entry.id);
+    if (currentSource) entry.disposition = { wording:entry.disposition?.wording ?? currentSource.text,
+      source:entry.disposition?.source ?? currentSource, status:'open', currentSource };
   }
   return { entries: [...entries.values()].sort((a, b) => a.id.localeCompare(b.id, 'en')), blocks, references };
 }

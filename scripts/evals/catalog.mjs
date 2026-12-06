@@ -10,7 +10,8 @@ const expectedCounts = { CE: 3, CP: 7, DEF: 8, EXP: 3, FAIL: 6, M: 3, Q: 31, R: 
 
 export function evaluateCatalog({ root, evidence, record }) {
   const docs = sourceDocuments(join(root, 'content/lab'));
-  const catalog = indexCorpus(docs, legacyEntries(docs));
+  const legacy = legacyEntries(docs);
+  const catalog = indexCorpus(docs, legacy);
   const byId = new Map(catalog.entries.map(entry => [entry.id, entry]));
   const sources = new Map(docs.map(doc => [doc.path, doc.text.split(/\r?\n/)]));
   // Independently transcribed ID ranges in the CP-007 ledger, including its
@@ -19,7 +20,7 @@ export function evaluateCatalog({ root, evidence, record }) {
     Array.from({ length: max }, (_, i) => prefix + '-' + String(i + 1).padStart(3, '0')));
   assert.deepEqual([...byId.keys()].sort(), expected.sort());
   for (const entry of catalog.entries) {
-    for (const source of [entry.source, entry.statement, ...entry.reviewReferences]) assert.equal(sources.get(source.path)[source.line - 1], source.text);
+    for (const source of [entry.source, entry.statement, entry.labelSource, entry.disposition?.currentSource, ...entry.reviewReferences].filter(Boolean)) assert.equal(sources.get(source.path)[source.line - 1], source.text);
     assert.ok(entry.firstSentence && entry.title && entry.route.startsWith('/'));
     assert.equal(entry.anchor, entry.id.toLowerCase());
     assert.equal(entry.formalVerification, 'none recorded');
@@ -34,7 +35,7 @@ export function evaluateCatalog({ root, evidence, record }) {
   const expectedRecords = [
     ['R-001', 'SOURCE', ledger, null], ['DEF-007', 'DEFINITION', 'proofs/CP-004.md', null],
     ['R-024', 'DERIVED', 'proofs/CP-005-standing.md', null], ['R-030', 'DERIVED', 'proofs/CP-006-confinement.md', null],
-    ['Q-018', null, ledger, 'partial'], ['Q-016', null, ledger, 'resolved'], ['Q-027', null, ledger, 'partial'], ['Q-031', null, ledger, 'open'],
+    ['Q-018', null, ledger, 'open'], ['Q-016', null, ledger, 'resolved'], ['Q-027', null, ledger, 'open'], ['Q-031', null, ledger, 'open'],
     ['FAIL-003', 'FAILURE', ledger, 'open'], ['FAIL-006', 'FAILURE', 'proofs/CP-007-resonance.md', null],
     ['SPEC-001', 'SPECULATION', ledger, null], ['Q-001', 'CONJECTURE', ledger, 'open'],
     ['CE-003', 'COUNTEREXAMPLE', 'proofs/CP-005-flow.md', null], ['M-003', 'ASSUMPTION', 'models/M-003.md', null],
@@ -45,6 +46,25 @@ export function evaluateCatalog({ root, evidence, record }) {
     assert.deepEqual([entry.classification, entry.source.path, entry.disposition?.status ?? null], [label, path, disposition], id);
   }
   assert.equal(byId.get('Q-016').disposition.wording, 'resolved near zero amplitude');
+  assert.equal(byId.get('Q-018').disposition.wording, 'partial');
+  assert.equal(byId.get('Q-027').disposition.currentSource.path, 'HANDOFF.md');
+  assert.equal(byId.get('R-001').labelSource.text, 'Status: SOURCE + direct application of SRC-001 and SRC-002, not new mathematics.');
+  assert.match(byId.get('R-002').labelSource.text, /not independently or formally verified/);
+  assert.ok(['DEF-001','DEF-002','DEF-003','DEF-004','SRC-001'].every(id => byId.get('R-002').references.includes(id)));
+  assert.match(byId.get('SRC-001').firstSentence, /^OpenAI\. \*Euclidean geometry/);
+  assert.match(byId.get('SRC-006').firstSentence, /^M\. W\. Trosset and R\. Mathar/);
+  assert.equal(byId.get('R-038').statement.line, 265);
+  assert.deepEqual(byId.get('R-039').references, ['Q-029']);
+  assert.match(byId.get('FAIL-003').disposition.wording, /for a law selecting the Euclidean spectral input/);
+  assert.deepEqual(mentions('R-042 — 100 sites collapse'), ['R-042']);
+  for (const [id, route, anchor, line] of [
+    ['R-001','/results/','r-001',71], ['R-024','/proofs/cp-005-standing/','r-024',1],
+    ['DEF-007','/proofs/cp-004/','def-007',5], ['EXP-003','/experiments/exp-003/','exp-003',18],
+    ['Q-016','/open/','q-016',237], ['FAIL-003','/results/','fail-003',174],
+  ]) {
+    const e = byId.get(id);
+    assert.deepEqual([e.route,e.anchor,e.source.line],[route,anchor,line],id);
+  }
   assert.match(byId.get('R-030').statement.text, /partial answer to Q-018/);
   assert.ok(byId.get('R-030').references.includes('Q-018'));
   assert.ok(byId.get('R-030').reviewReferences.some(s => s.path === 'reviews/CP-006.md'));
@@ -74,6 +94,15 @@ export function evaluateCatalog({ root, evidence, record }) {
   reject('dangling', () => indexCorpus(fixture(active + '\nSee R-999.')), /proofs\/fixture\.md:2 R-999: unresolved ID/);
   const changed = docs.map(doc => doc.path === 'models/M-003.md' ? { ...doc, text: doc.text.replace('The inertia,', 'An altered inertia,') } : doc);
   reject('stale-exception', () => legacyEntries(changed), /models\/M-003\.md:\d+ M-003: stale source exception/);
+  const titleChanged = docs.map(doc => doc.path === 'models/M-003.md' ? { ...doc, text:doc.text.replace('Waves that change', 'Different waves that change') } : doc);
+  reject('changed-evidence', () => legacyEntries(titleChanged), /models\/M-003\.md:1 M-003: stale source exception/);
+  const changedBadge = docs.map(doc => doc.path === 'proofs/CP-005-standing.md' ? { ...doc, text:doc.text.replace('**DERIVED · Q-016.**', '**A heading.**') } : doc);
+  reject('missing-badge', () => indexCorpus(changedBadge, legacy), /proofs\/CP-005-standing\.md:1 R-024: missing substantive classification/);
+  const changedStatus = docs.map(doc => doc.path === ledger ? { ...doc, text:doc.text.replace('| Q-016 · resolved near zero amplitude', '| Q-016 · unreviewed status') } : doc);
+  reject('unknown-disposition', () => indexCorpus(changedStatus, legacy), /relational_geometry_research_ledger\.md:237 Q-016: unknown disposition/);
+  const conflict = docs.map(doc => doc.path === 'reviews/CP-006.md' ? {...doc, text:doc.text.replace('**EXPERIMENT.**','**SPECULATION.**')} : doc);
+  reject('contradictory-label', () => indexCorpus(conflict, legacy), /reviews\/CP-006\.md:20 EXP-003: conflicting classification/);
+  writeFileSync(join(evidence, 'legacy-evidence.json'), JSON.stringify(legacy,null,2) + '\n');
 
   writeFileSync(join(evidence, 'catalog.json'), JSON.stringify(catalog.entries.map(({ id, classification, route, anchor, source, disposition }) =>
     ({ id, classification, route, anchor, path: source.path, line: source.line, disposition: disposition?.wording ?? null })), null, 2) + '\n');
