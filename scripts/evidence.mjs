@@ -6,7 +6,7 @@ import { claimView, isOpen } from '../src/content/evidence.ts';
 export const evidenceLabels = ['Derived','Measured','Illustration','Schematic'];
 const originRules = {
   model:['Schematic','ASSUMPTION'], formula:['Derived','DERIVED'], data:['Measured','EXPERIMENT'],
-  browser:['Illustration','DERIVED'], extrapolation:['Illustration','EXPERIMENT'], source:['Schematic','SOURCE'],
+  browser:['Illustration','DERIVED'], extrapolation:['Illustration','EXPERIMENT'], source:['Source','SOURCE'],
 };
 
 function valuesAt(record, path) {
@@ -59,13 +59,17 @@ export function evidenceIndex(context, spec = definitions, assets = readLab(cont
       const sources = layer.sources.map(id => {
         const entry = entries.get(id), expected = spec.sources[id];
         if (!entry || !expected) fail(layer.id+' unknown source '+id);
-        fields(expected,['classification','path','sha256'],id);
+        fields(expected,['classification','path','sha256','sectionSha256'],id);
         usedSources.add(id);
         const { path,line,text } = entry.statement;
         const diagnostic = id+' at '+path+':'+line;
         if (path !== expected.path || entry.classification !== expected.classification) fail(diagnostic+' changed source or classification');
         if (createHash('sha256').update(text).digest('hex') !== expected.sha256) fail(diagnostic+' statement changed');
-        return {id,path,line,classification:entry.classification,sha256:expected.sha256,license:manifest.licenses.writing.id};
+        const lines = context.sourceText.get(path).split(/\r?\n/).slice(line-1);
+        const end = lines.findIndex((value,i)=>i>0 && value.startsWith('#'));
+        const span = (end < 0 ? lines : lines.slice(0,end)).join('\n').trimEnd();
+        if (createHash('sha256').update(span).digest('hex') !== expected.sectionSha256) fail(diagnostic+' supporting source section changed');
+        return {id,path,line,classification:entry.classification,sha256:expected.sha256,sectionSha256:expected.sectionSha256,license:manifest.licenses.writing.id};
       });
       for (const source of sources) {
         if (source.classification !== rule[1] || (['formula','data'].includes(layer.origin) && isOpen(entries.get(source.id)))) {

@@ -38,7 +38,7 @@ export async function prepareMarkdown(source, path) {
     for (let i = 0; i < value.length; i++) offsets.push(start + Math.floor(i*(end-start)/value.length));
     normalized += value;
   };
-  let closer = '';
+  let closer = '', openingLine = 1;
   for (let i = 0; i < source.length;) {
     while (range < protectedRanges.length && protectedRanges[range][1] <= i) range++;
     const span = protectedRanges[range];
@@ -48,6 +48,7 @@ export async function prepareMarkdown(source, path) {
     const pair = source.slice(i,i+2);
     if (pair === '\\\\') { emit(pair,i,i+2); i+=2; continue; }
     if (!closer && (pair === '\\(' || pair === '\\[')) {
+      openingLine = source.slice(0,i).split('\n').length;
       closer = pair === '\\(' ? '\\)' : '\\]';
       emit(closer === '\\)' ? '$' : '$$',i,i+2); i+=2; continue;
     }
@@ -57,7 +58,7 @@ export async function prepareMarkdown(source, path) {
     }
     emit(source[i],i,i+1); i++;
   }
-  if (closer) throw new Error(path + ': missing closing TeX delimiter ' + closer);
+  if (closer) throw new Error(path + ':' + openingLine + ': missing closing TeX delimiter ' + closer);
   offsets.push(source.length);
-  return { normalized, headings, original: node => source.slice(offsets[node.position.start.offset],offsets[node.position.end.offset]) };
+  return { normalized, headings, lineCount:source.split('\n').length, original: node => source.slice(offsets[node.position.start.offset],offsets[node.position.end.offset]) };
 }

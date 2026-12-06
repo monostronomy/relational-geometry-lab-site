@@ -29,7 +29,7 @@ export async function proofContext(root = process.cwd(), manifest = readLab(root
     prepared.set(doc.path,parsed);
     headings.set(doc.path,new Set(parsed.headings.values()));
   }
-  return { root, lab, manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
+  return { root, lab, sourceText:new Map(docs.map(d=>[d.path,d.text])), manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
     commitBase:manifest.lab.source.replace('/tree/','/blob/') };
 }
 
@@ -43,7 +43,7 @@ export async function renderProof(path, parsed, context) {
     const line = entry.source.line;
     anchors.set(line,[...(anchors.get(line) ?? []),entry.anchor]);
   }
-  const emitted = new Set();
+  const emitted = new Set(['proof','reference-preview']);
   function recordId(id, line) {
     if (emitted.has(id)) resolver.fail(line,'duplicate rendered ID '+id);
     emitted.add(id);
@@ -89,9 +89,9 @@ export async function renderProof(path, parsed, context) {
         equations.set(number,[...(equations.get(number) ?? []),{ section,id }]);
       }
       const source = recordId('latex-source-'+displays,line);
-      const label = 'Equation '+displays;
+      const label = ids.length ? 'Equation '+ids.map(id=>'('+id.split('-').at(-1)+')').join(', ')+' in '+section : 'Equation '+displays;
       const targets = ids.map(id => '<span id="'+escape(id)+'"></span>').join('');
-      compiled.set(node,'<span class="display-wrap">'+targets+'<span class="math-scroll" tabindex="0" role="group" aria-label="'+label+'">'+rendered+'</span><button hidden type="button" aria-label="Copy LaTeX for equation '+displays+'" data-copy="'+source+'">Copy LaTeX</button><span role="status"></span><span hidden id="'+source+'">'+escape(latex)+'</span></span>');
+      compiled.set(node,'<span class="display-wrap">'+targets+'<span class="math-scroll" tabindex="0" role="group" aria-label="'+label+'">'+rendered+'</span><button hidden type="button" aria-label="Copy LaTeX for '+escape(label)+'" data-copy="'+source+'">Copy LaTeX</button><span role="status"></span><span hidden id="'+source+'">'+escape(latex)+'</span></span>');
     });
 
     function replace(parent, allowProse = true) {
@@ -106,7 +106,7 @@ export async function renderProof(path, parsed, context) {
         else if (node.type === 'code') {
           const source = recordId('code-source-'+(++codeBlocks),line);
           const content = node.value;
-          result = [html('<div class="code-block"><pre><code id="'+source+'">'+escape(content)+'</code></pre><button hidden type="button" data-copy="'+source+'">Copy code</button><span role="status"></span></div>')];
+          result = [html('<div class="code-block"><pre tabindex="0" role="group" aria-label="Code example"><code id="'+source+'">'+escape(content)+'</code></pre><button hidden type="button" data-copy="'+source+'">Copy code</button><span role="status"></span></div>')];
         } else {
           if (['link','definition'].includes(node.type)) node.url = resolver.authored(node.url,line);
           if (node.type === 'link' && node.children.length === 1) {
