@@ -28,11 +28,13 @@ jobs:
         with:
           run_install: false
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/prepare-fonts.mjs
       - run: pnpm build
       - run: pnpm exec astro check
       - run: node scripts/evaluate.mjs SITE-001
       - run: node scripts/evaluate.mjs SITE-002
       - run: node scripts/evaluate.mjs SITE-003
+      - run: node scripts/evaluate.mjs SITE-004
       - run: node scripts/evaluate.mjs SITE-005
       - run: python3 -m unittest discover -s tests -q
         working-directory: content/lab
@@ -40,5 +42,12 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: reader-evidence
-          path: artifacts/
+          path: |
+            artifacts/SITE-001/*.json
+            artifacts/SITE-001/*.log
+            artifacts/SITE-002/*.json
+            artifacts/SITE-003/*.json
+            artifacts/SITE-005/*.json
+            artifacts/SITE-004/*.json
+            artifacts/SITE-004/*.png
           if-no-files-found: error

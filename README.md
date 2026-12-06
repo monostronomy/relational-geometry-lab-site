@@ -9,6 +9,7 @@ Use Git 2.41 or later for the SHA-256 repositories, Node 22.23.5 and pnpm 10.34.
 ```sh
 git submodule update --init
 pnpm install --frozen-lockfile
+node scripts/prepare-fonts.mjs
 pnpm build
 pnpm exec astro check
 node scripts/evaluate.mjs SITE-001
@@ -19,6 +20,8 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 ## Delivery progress
 
 SITE-005 checks how the reader labels claims and figures. Each build writes `/evidence.json` with fingerprints for the six figure sources, plus claim dispositions, classifications, dataset keys, licenses and review references. Its routes describe planned figure placements. After `pnpm build` run `node scripts/evaluate.mjs SITE-005` to check figure mutations, changes to lab quotations and unsupported assertions in site copy.
+
+SITE-004 adds reading and explorer layouts, keyboard-operable previews and reusable reader settings. Run `node scripts/evaluate.mjs SITE-004` for the dark/light screenshots and accessibility measurements in `artifacts/SITE-004/`. The reading column has a 64ch maximum. On wide screens the reader measures a sample of its prose in the active system font to keep full lines readable across operating systems. The layouts use mono's Technical Precision v0.4 section 12 and the reading extension section 11, with seven accent choices and three typeface pairs. The preparation step downloads five unmodified webfonts from Fontshare and checks their SHA-256 digests. The fonts are served from this site. The subsequent build runs offline. Khand is distributed with its OFL notice. The added light Orange link color is #BF400C. The base value #C2410C measures 4.955:1 on the tinted reading canvas. The darker link passes the specified 5:1 minimum. The owner Orange accent swatch is #FF6633.
 
 SITE-003 adds the standing-wave proof at `/proofs/cp-005-standing/` with offline, build-time KaTeX, accessible MathML, scoped equation numbers and pinned citations. Run `node scripts/evaluate.mjs SITE-003` to replay the proof, invalid references and Chromium reading checks. Run from a recursive clone with Chrome installed. The browser reads all 68 expressions in R-024 with JavaScript disabled. The corpus evaluation checks 3,020 expressions across 39 documents at CP-007. Publishing a page with a missing citation, unsupported markup or an image without a local licensed asset stops the build at the source line.
 
