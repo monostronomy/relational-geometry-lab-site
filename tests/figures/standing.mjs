@@ -72,7 +72,7 @@ export async function evaluateStanding({root,evidence,record}) {
     const paused=await stage.getAttribute('data-step');
     await page.waitForFunction(expected=>new URL(location.href).searchParams.get('frame')===expected,paused);
     await page.reload();await page.waitForFunction(expected=>document.querySelector('#standing-stage').dataset.step===expected,paused);
-    await page.emulateMedia({media:'print'});assert.match(await wave.locator('.print-settings').innerText(),/on-screen view when printed/);assert.equal(await wave.locator('[data-print-url]').textContent(),page.url());
+    await page.emulateMedia({media:'print'});assert.match(await wave.locator('.print-settings').innerText(),/on-screen view when printed/);const shared=new URL(page.url());shared.hash='standing-wave';assert.equal(await wave.locator('[data-print-url]').textContent(),shared.href);
     await page.emulateMedia({media:'screen'});
     await page.goto('https://reader.test'+path+'?a=bad&frame=999&scale=100');
     await stage.locator('[data-play]').waitFor();assert.equal(await amplitude.inputValue(),'0.08');assert.equal(await stage.getAttribute('data-step'),'0');
@@ -91,7 +91,7 @@ export async function evaluateStanding({root,evidence,record}) {
     const plain=await openStatic(browser,join(root,'dist'),path,{javaScriptEnabled:false,viewport:{width:375,height:850},colorScheme:'light'});
     assert.ok(await plain.page.locator('[data-still]').isVisible());
     assert.equal(await plain.page.locator('.trace-live svg').count(),2);assert.equal(await plain.page.locator('math').count(),68);
-    await plain.page.emulateMedia({media:'print'});assert.ok(await plain.page.locator('.trace-print').isVisible());assert.ok(await plain.page.locator('.print-settings').isVisible());assert.deepEqual(plain.failures,[]);
+    await plain.page.emulateMedia({media:'print'});assert.ok(await plain.page.locator('.trace-print').isVisible());assert.ok(await plain.page.locator('.print-settings').isVisible());assert.equal(await plain.page.locator('.print-settings').innerText(),'Printed reference frame at A = 0.08.');assert.deepEqual(plain.failures,[]);
     record('static-and-print','68 mathematical expressions, both static traces, four-site drawing and reference setting',{scripts:false});
     await plain.context.close();
   }finally{await browser.close();}
