@@ -1,12 +1,14 @@
 ---
+import { readLab } from '../../scripts/lab.mjs';
 import ReaderBar from '../components/ReaderBar.astro';
 import Toc from '../components/Toc.astro';
 import Provenance from '../components/Provenance.astro';
 import '../styles/tokens.css';
 import '../styles/reading.css';
 import '../styles/print.css';
-interface Props { title: string; description: string; items: { id: string; title: string }[]; claimId?: string }
+interface Props { manifest?: ReturnType<typeof readLab>['manifest']; title: string; description: string; items: { id: string; title: string }[]; claimId?: string }
 const { title, description, items, claimId } = Astro.props;
+const manifest = Astro.props.manifest ?? import.meta.env.READER_MANIFEST ?? readLab().manifest;
 ---
 <!doctype html>
 <html lang="en"><head>
@@ -20,5 +22,5 @@ const { title, description, items, claimId } = Astro.props;
     <aside class="toc"><h2>On this page</h2><Toc items={items} /></aside>
     <main class="prose" id="main" tabindex="-1"><header><h1>{claimId && <span class="numbered-id">{claimId} · </span>}{title}</h1></header><slot /></main>
   </div>
-  <Provenance />
+  <Provenance manifest={manifest} />
 </body></html>

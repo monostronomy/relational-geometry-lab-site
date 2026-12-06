@@ -30,7 +30,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/prepare-fonts.mjs
       - run: pnpm build
-      - run: pnpm exec tsc --noEmit
+      - run: pnpm exec astro check
       - run: node scripts/evaluate.mjs SITE-001
       - run: node scripts/evaluate.mjs SITE-004
       - run: python3 -m unittest discover -s tests -q

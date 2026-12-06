@@ -1,10 +1,11 @@
 ---
-import { readLab } from '../../scripts/lab.mjs';
-const { manifest: { lab, licenses, attribution } } = readLab(process.cwd());
+import type { readLab } from '../../scripts/lab.mjs';
+interface Props { manifest: ReturnType<typeof readLab>['manifest'] }
+const { lab, licenses, attribution } = Astro.props.manifest;
 ---
 <footer class="provenance">
   <p>{attribution}. Research revision <a href={lab.source}><code>{lab.commit}</code></a>
     · <time datetime={lab.committedAt}>{lab.committedAt.slice(0, 10)}</time>.</p>
-  <p>Writing <a href={licenses.writing.source}>CC BY 4.0</a> · Code <a href={licenses.code.source}>MIT</a> ·
-    Released data <a href={licenses.data.source}>CC0 1.0</a> · <a href="/build.json">Build record</a></p>
+  <p>Writing <a href={licenses.writing.source}>{licenses.writing.label}</a> · Code <a href={licenses.code.source}>{licenses.code.label}</a> ·
+    Released data <a href={licenses.data.source}>{licenses.data.label}</a> · <a href={licenses.scope}>License scope</a> · <a href={licenses.notices}>Third-party notices</a> · <a href="/build.json">Build record</a></p>
 </footer>

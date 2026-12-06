@@ -3,10 +3,10 @@ import Reader from '../layouts/Reader.astro';
 import ReadingSection from '../components/ReadingSection.astro';
 import { readLab } from '../../scripts/lab.mjs';
 
-const { manifest } = readLab(process.cwd());
+const manifest: ReturnType<typeof readLab>['manifest'] = import.meta.env.READER_MANIFEST ?? readLab().manifest;
 const items = [{ id: 'research', title: 'Research' }, { id: 'experiments', title: 'Recorded experiments' }];
 ---
-<Reader title="Relational Geometry Lab" description="Read the mathematics and recorded experiments behind the Relational Geometry Lab." items={items}>
+<Reader manifest={manifest} title="Relational Geometry Lab" description="Read the mathematics and recorded experiments behind the Relational Geometry Lab." items={items}>
   <ReadingSection id="research">
     <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
     <p><a href={manifest.lab.source}>Read the research at this revision</a></p>

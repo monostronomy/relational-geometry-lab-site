@@ -1,11 +1,13 @@
 ---
+import { readLab } from '../../scripts/lab.mjs';
 import ReaderBar from '../components/ReaderBar.astro';
 import Provenance from '../components/Provenance.astro';
 import '../styles/tokens.css';
 import '../styles/reading.css';
 import '../styles/print.css';
-interface Props { title: string }
+interface Props { manifest?: ReturnType<typeof readLab>['manifest']; title: string }
 const { title } = Astro.props;
+const manifest = Astro.props.manifest ?? import.meta.env.READER_MANIFEST ?? readLab().manifest;
 ---
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title} · Relational Geometry Lab</title></head>
@@ -14,6 +16,6 @@ const { title } = Astro.props;
   <main class="explorer" aria-label={title}>
     <aside tabindex="0" aria-label="Explorer controls"><slot name="controls" /></aside>
     <section class="explorer-stage" id="stage" tabindex="-1"><h1>{title}</h1><slot /></section>
-    <aside tabindex="0" aria-label="Explorer data"><slot name="data" /><Provenance /></aside>
+    <aside tabindex="0" aria-label="Explorer data"><slot name="data" /><Provenance manifest={manifest} /></aside>
   </main>
 </body></html>
