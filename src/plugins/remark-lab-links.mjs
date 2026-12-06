@@ -18,10 +18,18 @@ export function labLinks(context) {
     if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) return url;
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/)|[\\\u0000-\u001f]/i.test(url)) fail(line,'unsupported link ' + url);
     const split = url.indexOf('#');
-    const raw = split < 0 ? url : url.slice(0,split);
+    const address = split < 0 ? url : url.slice(0,split);
+    const raw = address.replace(/\?plain=1$/,'');
     const fragment = split < 0 ? '' : decode(url.slice(split+1),line);
     const target = raw ? posix.normalize(posix.join(posix.dirname(path),decode(raw,line))) : path;
     if (!files.has(target)) fail(line,'missing lab target ' + url);
+    if (raw !== address && !/^L\d+(?:-L\d+)?$/.test(fragment)) fail(line,'plain view needs a source line '+url);
+    if (/^L\d+(?:-L\d+)?$/.test(fragment) && target.endsWith('.md')) {
+      const count=context.prepared.get(target)?.lineCount;
+      const numbers=fragment.match(/\d+/g).map(Number);
+      if (!count || numbers.some(n=>n<1 || n>count) || numbers.at(-1)<numbers[0]) fail(line,'missing lab source line '+url);
+      return pinned(target)+'?plain=1#'+fragment;
+    }
     if (fragment && target.endsWith('.md') && !/^L\d+(?:-L\d+)?$/.test(fragment)) {
       const localEquation = target === path && tagged.has(fragment);
       if (!headings.get(target)?.has(fragment) && !localEquation) fail(line,'missing lab anchor ' + url);
@@ -36,15 +44,17 @@ export function labLinks(context) {
     const targets = new Set();
     for (const base of [pinned(source),routes.get(source),...(source === path ? [''] : [])]) {
       if (base === undefined) continue;
-      for (const anchor of [entry.anchor,heading,'L'+entry.source.line]) if (anchor) targets.add(base+'#'+anchor);
+      for (const anchor of [entry.anchor,heading]) if (anchor) targets.add(base+'#'+anchor);
     }
+    targets.add(pinned(source)+'?plain=1#L'+entry.source.line);
     if (!targets.has(url)) fail(line,entry.id+' points outside its canonical source '+source+':'+entry.source.line);
   }
   function idLink(id, line) {
     const entry = entries.get(id);
     if (!entry) fail(line,'unknown research ID ' + id);
     const route = routes.get(entry.source.path);
-    const url = route ? route + '#' + entry.anchor : pinned(entry.source.path) + '#L' + entry.source.line;
+    const heading = context.prepared.get(entry.source.path)?.headings.get(entry.source.line);
+    const url = route ? route+'#'+entry.anchor : pinned(entry.source.path)+(heading ? '#'+heading : '?plain=1#L'+entry.source.line);
     return link(url,id,preview(entry));
   }
   function prose(value, section, equations, line) {
