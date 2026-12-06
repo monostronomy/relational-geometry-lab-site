@@ -13,7 +13,7 @@ const items=[...proof.headings.filter(h=>h.depth===2).map(h=>({id:h.slug,title:h
     <p><a href={context.commitBase+'/'+standing}>Original proof at this revision</a></p></div>
     <aside class="sidenote"><Claim entry={context.entries.get('R-024')!} entries={context.entries} commitBase={context.commitBase}/></aside>
   </div>
-  <section class="reader-section" id="standing-wave"><div class="section-copy"><Wave/></div></section>
+  <section class="reader-section" id="standing-wave"><div class="section-copy"><Wave/><p><a href="/experiments/exp-003/">Explore the recorded frequency shifts in EXP-003</a></p></div></section>
 </Reader>
 <style is:global>
   .display-wrap {display:block;margin:1.25em 0}

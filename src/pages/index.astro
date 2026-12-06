@@ -1,22 +1,46 @@
 ---
 import { readCatalog } from '../../scripts/corpus.mjs';
+import { readLab } from '../../scripts/lab.mjs';
 import Reader from '../layouts/Reader.astro';
 import ReadingSection from '../components/ReadingSection.astro';
-import { readLab } from '../../scripts/lab.mjs';
 
 const manifest: ReturnType<typeof readLab>['manifest'] = import.meta.env.READER_MANIFEST ?? readLab().manifest;
-const standing = readCatalog('content/lab').entries.find(entry => entry.id === 'R-024');
-if (!standing) throw new Error('Missing R-024 in the pinned research catalog');
-const items = [{ id: 'research', title: 'Research' }, { id: 'experiments', title: 'Recorded experiments' }];
+const entries=new Map(readCatalog('content/lab').entries.map(e=>[e.id,e] as const));
+const standing=entries.get('R-024');
+if(!standing || standing.classification!=='DERIVED') throw new Error('Missing derived R-024 at the selected lab revision');
+const prompts=[
+  ['Q-018','Can a disturbance escape?','Stability is known for restricted families. Whether every sufficiently small disturbance stays close for all time remains open.'],
+  ['Q-027','What happens at an exceptional resonance?','The low-order calculations allow two outcomes. The coefficient that selects between them for this model is still unknown.'],
+  ['Q-031','How long does a specific disturbance stay close?','The first target is an explicit time bound at field amplitude 0.02.'],
+];
+const questions=prompts.map(([id,title,summary])=>{
+  const entry=entries.get(id!);
+  const status=entry?.disposition;
+  if((status?.currentStatus ?? status?.status)!=='open') throw new Error(id+' is no longer open at this pin; revisit the introduction');
+  const source=status!.currentSource ?? status!.source;
+  return {id,title,summary,href:manifest.lab.source.replace('/tree/','/blob/')+'/'+source.path+'?plain=1#L'+source.line};
+});
+const items=[{id:'research',title:'Standing wave'},{id:'questions',title:'Open questions'},{id:'experiments',title:'Recorded experiments'}];
 ---
-<Reader manifest={manifest} title="Relational Geometry Lab" description="Read the mathematics and recorded experiments behind the Relational Geometry Lab." items={items}>
-  <ReadingSection id="research" title="Research">
-    <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
+<Reader {manifest} title="Relational Geometry Lab" description="Explore a four-site model whose geometry oscillates, its standing-wave proof and the recorded frequency shifts." {items}>
+  <ReadingSection id="research" title={standing.title} claimId={standing.id}>
+    <p class="home-lead">Three sites form an equilateral triangle around a fourth. In this model, when the field completes one oscillation, the triangle expands and contracts twice.</p>
+    <p>The result holds for a family of sufficiently small standing waves. Read the construction alongside the formula for the radius and a numerical trajectory you can pause and examine.</p>
     <p><a href="/proofs/cp-005-standing/">{standing.id} · {standing.title}</a></p>
-    <p><a href={manifest.lab.source}>Read the research at this revision</a></p>
+  </ReadingSection>
+  <ReadingSection id="questions" title="Open questions">
+    <ul class="open-questions">{questions.map(q=><li><a href={q.href}>{q.id} · {q.title}</a><p>{q.summary}</p></li>)}</ul>
   </ReadingSection>
   <ReadingSection id="experiments" title="Recorded experiments">
+    <p>Four amplitudes and two integration resolutions give forty measurements of how five modes shift in frequency. Compare the recorded points with their small-amplitude predictions.</p>
     <p><a href="/experiments/exp-003/">EXP-003 · Compare five frequency shifts</a></p>
-    <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
+    <ul>{manifest.datasets.map(dataset=><li><a href={'/'+dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
+    <p><a href={manifest.lab.source}>Read the research at this revision</a></p>
   </ReadingSection>
 </Reader>
+<style>
+  .home-lead {font-size:1.16em;line-height:1.55}
+  .open-questions {list-style:none;margin:0;padding:0}
+  .open-questions li {padding:.65rem 0;border-top:1px solid var(--border)}
+  .open-questions li p {margin:.3rem 0;font-size:.94em}
+</style>
