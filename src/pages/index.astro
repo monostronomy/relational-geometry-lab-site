@@ -8,17 +8,19 @@ const manifest: ReturnType<typeof readLab>['manifest'] = import.meta.env.READER_
 const entries=new Map(readCatalog('content/lab').entries.map(e=>[e.id,e] as const));
 const standing=entries.get('R-024');
 if(!standing || standing.classification!=='DERIVED') throw new Error('Missing derived R-024 at the selected lab revision');
+const sourceBase=manifest.lab.source.replace('/tree/','/blob/');
 const prompts=[
   ['Q-018','Can a disturbance escape?','Stability is known for restricted families. Whether every sufficiently small disturbance stays close for all time remains open.'],
   ['Q-027','What happens at an exceptional resonance?','The low-order calculations allow two outcomes. The coefficient that selects between them for this model is still unknown.'],
   ['Q-031','How long does a specific disturbance stay close?','The first target is an explicit time bound at field amplitude 0.02.'],
-];
+] as const;
 const questions=prompts.map(([id,title,summary])=>{
-  const entry=entries.get(id!);
+  const entry=entries.get(id);
   const status=entry?.disposition;
-  if((status?.currentStatus ?? status?.status)!=='open') throw new Error(id+' is no longer open at this pin; revisit the introduction');
-  const source=status!.currentSource ?? status!.source;
-  return {id,title,summary,href:manifest.lab.source.replace('/tree/','/blob/')'/'+source.path.split('/').map(encodeURIComponent).join('/')+'?plain=1#L'+source.line};
+  if(!status || (status.currentStatus ?? status.status)!=='open') throw new Error(id+' is no longer open at this pin; revisit the introduction');
+  const source=status.currentSource ?? status.source;
+  const path=source.path.split('/').map(encodeURIComponent).join('/');
+  return {id,title,summary,href:[sourceBase,path].join('/')+'?plain=1#L'+source.line};
 });
 const items=[{id:'research',title:'Standing wave'},{id:'questions',title:'Open questions'},{id:'experiments',title:'Recorded experiments'}];
 ---
