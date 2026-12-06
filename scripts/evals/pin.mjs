@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const upstream = 'https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB.git';
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function command(cwd, file, args, allowFailure = false) {
+  const result = spawnSync(file, args, { cwd, encoding: 'utf8', timeout: 120_000 });
+  if (result.error) throw result.error;
+  const output = (result.stdout + result.stderr).trim();
+  if (!allowFailure && result.status !== 0) throw new Error(file + ' failed: ' + output);
+  return { code: result.status, output };
+}
+
+function inventory(dir, prefix = '') {
+  const result = {};
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    if (item.name === '.git') continue;
+    const path = prefix + item.name;
+    const file = join(dir, item.name);
+    if (item.isDirectory()) Object.assign(result, inventory(file, path + '/'));
+    else result[path] = digest(readFileSync(file));
+  }
+  return result;
+}
+
+export function evaluatePin({ root, evidence, record }) {
+  const scratch = mkdtempSync(join(tmpdir(), 'reader-pin-'));
+  const fixture = join(scratch, 'site');
+  const lab = join(fixture, 'content/lab');
+  const dist = join(fixture, 'dist');
+  const git = (cwd, ...args) => command(cwd, 'git', args).output;
+  const commit = dir => git(dir, 'rev-parse', 'HEAD');
+  const emptyCommit = dir => git(dir, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Evaluation fixture');
+  // Resolve only the public lab URL to the existing local checkout. The
+  // recursive clone still has to initialize a genuine detached submodule.
+  const localLab = pathToFileURL(join(root, 'content/lab')).href;
+  try {
+    git(root, '-c', 'protocol.file.allow=always', '-c', 'url.' + localLab + '.insteadOf=' + upstream,
+      'clone', '--recursive', '--no-local', root, fixture);
+    const siteCommit = commit(fixture);
+    assert.equal(siteCommit, commit(root));
+    const labCommit = commit(lab);
+    const date = git(lab, 'log', '-1', '--format=%cI');
+    assert.notEqual(siteCommit, labCommit);
+    assert.equal(command(lab, 'git', ['symbolic-ref', '-q', 'HEAD'], true).code, 1);
+    const before = inventory(lab);
+    const store = dirname(command(root, 'pnpm', ['store', 'path']).output);
+    command(fixture, 'pnpm', ['install', '--offline', '--frozen-lockfile', '--store-dir', store]);
+    const trace = join(scratch, 'network.log');
+    const build = () => command(fixture, 'pnpm', ['build']);
+    command(fixture, 'strace', ['-f', '-qq', '-s', '256', '-e', 'trace=%network', '-e', 'signal=none', '-o', trace, 'pnpm', 'build']);
+    const network = readFileSync(trace, 'utf8').split('\n').filter(line => /(?:connect|sendto|sendmsg|sendmmsg)\(.*\bAF_INET6?\b/.test(line));
+    assert.equal(network.length, 0, 'Build attempted an IP connection: ' + network[0]);
+    record('offline-build', 'fresh recursive clone, frozen cache, zero outbound IP destinations', { outbound: network.length, detached: true });
+    const snapshot = () => JSON.parse(readFileSync(join(dist, 'build.json'), 'utf8'));
+    const manifest = snapshot();
+    assert.equal(manifest.siteCommit, siteCommit);
+    assert.deepEqual(manifest.lab, { commit: labCommit, committedAt: date, source: upstream.slice(0, -4) + '/tree/' + labCommit });
+    const html = readFileSync(join(dist, 'index.html'), 'utf8');
+    for (const text of [labCommit, date, manifest.lab.source, 'Relational Geometry Lab contributors', 'CC BY 4.0', 'MIT', 'CC0 1.0', '/build.json']) assert.ok(html.includes(text), 'Missing from HTML: ' + text);
+    assert.match(html, /<main\b/);
+    assert.match(html, /<h1\b[^>]*>Relational Geometry Lab<\/h1>/);
+    for (const key of ['writing', 'code', 'data']) assert.ok(html.includes(manifest.licenses[key].source));
+    assert.deepEqual(manifest.datasets.map(d => d.id), ['EXP-002', 'EXP-003']);
+    for (const data of manifest.datasets) {
+      const expectedPath = 'data/' + data.id + '.json';
+      assert.equal(data.path, expectedPath);
+      assert.ok(html.includes('/' + expectedPath));
+      const original = readFileSync(join(lab, expectedPath));
+      assert.deepEqual(readFileSync(join(dist, expectedPath)), original);
+      assert.equal(data.sha256, digest(original));
+      assert.equal(data.bytes, original.length);
+      assert.equal(data.license, 'CC0-1.0');
+    }
+    const files = inventory(dist);
+    build();
+    assert.deepEqual(inventory(dist), files);
+    assert.deepEqual(inventory(lab), before);
+    record('repeat-build', 'unchanged research tree and byte-identical outputs on two builds', { files, labCommit, date });
+    writeFileSync(join(evidence, 'build.json'), JSON.stringify(manifest, null, 2) + '\n');
+    emptyCommit(fixture);
+    build();
+    assert.notEqual(commit(fixture), siteCommit);
+    assert.deepEqual(snapshot(), { ...manifest, siteCommit: commit(fixture) });
+    record('site-revision', 'changing the site commit preserves the research record', { siteCommit: commit(fixture), labCommit });
+
+    // Remove only generated output in this disposable clone, so stale pages
+    // cannot accidentally satisfy the rejection check.
+    rmSync(dist, { recursive: true });
+    const negative = (name, diagnostic) => {
+      const result = command(fixture, 'pnpm', ['build'], true);
+      assert.ok(Number.isInteger(result.code) && result.code > 0, name + ' did not fail normally');
+      const message = 'Error: ' + diagnostic;
+      assert.ok(result.output.split('\n').includes(message), 'Expected ' + message + '\n' + result.output);
+      assert.ok(!existsSync(dist), name + ' rendered a page');
+      record(name, diagnostic, { exitCode: result.code, message, rendered: false });
+    };
+    const saved = join(scratch, 'saved-lab');
+    renameSync(lab, saved);
+    mkdirSync(lab);
+    negative('empty-submodule', 'content/lab: expected ' + labCommit + ', actual missing; run git submodule update --init');
+    rmSync(lab, { recursive: true });
+    renameSync(saved, lab);
+    emptyCommit(lab);
+    negative('mismatched-pin', 'content/lab: expected ' + labCommit + ', actual ' + commit(lab));
+    git(lab, 'switch', '--detach', labCommit);
+    writeFileSync(join(lab, 'data/EXP-002.json'), '{}\n');
+    negative('dirty-lab', 'content/lab: uncommitted changes at ' + labCommit + '; build from a clean lab checkout');
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
