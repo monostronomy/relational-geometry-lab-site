@@ -44,7 +44,7 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
     onChange?.(step,gain);
   }
   function pause() {
-    running=false;readout.setAttribute('aria-live','polite');cancelAnimationFrame(animation);play.textContent='Play';host.dataset.playing='false';
+    running=false;readout.setAttribute('aria-live',document.activeElement===scrub?'off':'polite');cancelAnimationFrame(animation);play.textContent='Play';host.dataset.playing='false';
   }
   function frame(now:number) {
     if (!running) return;
@@ -60,6 +60,8 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
     previous=performance.now();remainder=0;running=true;readout.setAttribute('aria-live','off');play.textContent='Pause';host.dataset.playing='true';animation=requestAnimationFrame(frame);
   });
   single.addEventListener('click',()=>{pause();step=Math.min(model.steps,step+1);draw();});
+  scrub.addEventListener('focus',()=>readout.setAttribute('aria-live','off'));
+  scrub.addEventListener('blur',()=>readout.setAttribute('aria-live',running?'off':'polite'));
   scrub.addEventListener('input',()=>{pause();step=Number(scrub.value);draw();});
   get('[data-reset]').addEventListener('click',()=>{pause();step=0;gain=nominal;draw();});
   scale?.addEventListener('click',()=>{gain=gain===1 ? nominal : 1;draw();});
@@ -70,6 +72,10 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-base','data-accent']});
   const resize=new ResizeObserver(draw);
   try {resize.observe(canvas,{box:'device-pixel-content-box'});} catch {resize.observe(canvas);}
+  function watchDensity() {
+    matchMedia('(resolution: '+devicePixelRatio+'dppx)').addEventListener('change',()=>{draw();watchDensity();},{once:true});
+  }
+  watchDensity();
   canvas.hidden=false;still.setAttribute('hidden','');controls.hidden=false;draw();
   return { update(next:Motion) {pause();model=next;step=0;scrub.max=String(next.steps);draw();},
     seek(index:number,magnification=gain) {pause();step=Math.max(0,Math.min(model.steps,Math.round(index)));gain=magnification===1?1:nominal;draw();} };

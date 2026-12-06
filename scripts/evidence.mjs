@@ -68,7 +68,7 @@ export function evidenceIndex(context, spec = definitions, assets = readLab(cont
         if (createHash('sha256').update(text).digest('hex') !== expected.sha256) fail(diagnostic+' statement changed');
         const lines=context.sourceText.get(path).split(/\r?\n/);
         const headings=[...context.prepared.get(path).headings.keys()];
-        const depthAt=n=>lines[n-1].match(/^#{1,6}/)?.[0].length ?? 1;
+        const depthAt=n=>context.prepared.get(path).headingDepths.get(n);
         const parent=headings.filter(n=>n<=line).at(-1);
         const end=headings.find(n=>n>line && depthAt(n)<=(parent ? depthAt(parent) : 1));
         const span=lines.slice(line-1,end ? end-1 : lines.length).join('\n').trimEnd();
