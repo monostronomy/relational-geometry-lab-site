@@ -37,7 +37,7 @@ const rows=[
     <div class="trace-live" data-traces set:html={traces}></div>
     <div class="trace-print" set:html={traces}></div>
     <p hidden data-share><a data-share-frame href="#standing-wave">Link to this frame</a></p>
-    <p class="print-settings">Printed reference frame at A = 0.08. <span data-print-url></span></p>
+    <p class="print-settings">Printed reference frame at A = 0.08. The on-screen view when printed is available at <span data-print-url></span></p>
   </div>
 </Figure>
 <script>
@@ -47,7 +47,7 @@ const rows=[
     const get=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
     const shots:Shot[]=JSON.parse(host.dataset.shots!);
     const url=new URL(location.href);
-    const param=(name:string,fallback:number,max:number)=>{const input=url.searchParams.get(name);const v=input===null?fallback:Number(input);return Number.isFinite(v)&&v>=0&&v<=max?v:fallback;};
+    const param=(name:string,fallback:number,max:number)=>{const input=url.searchParams.get(name);const v=input===null || input.trim()===''?fallback:Number(input);return Number.isFinite(v)&&v>=0&&v<=max?v:fallback;};
     const slider=get<HTMLInputElement>('#wave-amplitude');slider.value=String(param('a',.08,.15));
     let orbit=trajectory(Number(slider.value),shots),latest=0;
     let restored=false,pending=0,lastWrite=-Infinity;
@@ -63,6 +63,7 @@ const rows=[
     }
     function writeUrl(){
       clearTimeout(pending);pending=0;
+      if(get('[data-motion-stage]').dataset.playing==='true')return;
       const next=shareUrl(latest,Number(get('[data-motion-stage]').dataset.gain));
       if(next.href===location.href)return;
       lastWrite=performance.now();

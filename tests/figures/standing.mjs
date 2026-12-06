@@ -72,7 +72,7 @@ export async function evaluateStanding({root,evidence,record}) {
     const paused=await stage.getAttribute('data-step');
     await page.waitForFunction(expected=>new URL(location.href).searchParams.get('frame')===expected,paused);
     await page.reload();await page.waitForFunction(expected=>document.querySelector('#standing-stage').dataset.step===expected,paused);
-    await page.emulateMedia({media:'print'});assert.equal(await wave.locator('[data-print-url]').textContent(),page.url());
+    await page.emulateMedia({media:'print'});assert.match(await wave.locator('.print-settings').innerText(),/on-screen view when printed/);assert.equal(await wave.locator('[data-print-url]').textContent(),page.url());
     await page.emulateMedia({media:'screen'});
     await page.goto('https://reader.test'+path+'?a=bad&frame=999&scale=100');
     await stage.locator('[data-play]').waitFor();assert.equal(await amplitude.inputValue(),'0.08');assert.equal(await stage.getAttribute('data-step'),'0');
