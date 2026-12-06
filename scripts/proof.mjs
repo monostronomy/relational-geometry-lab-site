@@ -29,7 +29,7 @@ export async function proofContext(root = process.cwd(), manifest = readLab(root
     prepared.set(doc.path,parsed);
     headings.set(doc.path,new Set(parsed.headings.values()));
   }
-  return { root, lab, manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
+  return { root, lab, sourceText:new Map(docs.map(d=>[d.path,d.text])), manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
     commitBase:manifest.lab.source.replace('/tree/','/blob/') };
 }
 
