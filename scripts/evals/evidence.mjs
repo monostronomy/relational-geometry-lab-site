@@ -56,11 +56,13 @@ export async function evaluateEvidence({root,record}) {
   assert.equal(JSON.parse(readFileSync(join(root,'dist/build.json'),'utf8')).siteCommit,context.manifest.siteCommit);
   const law = context.entries.get('R-001'), ls=law.statement;
   const lines=context.sourceText.get(ls.path).split(/\r?\n/).slice(ls.line-1);
-  const next=lines.findIndex((val,i)=>i>0 && val.startsWith('#'));
+  const intro=context.sourceText.get(ls.path).split(/\r?\n/).slice(0,ls.line);
+  const own=intro.filter(s=>/^#{1,6} /.test(s)).at(-1).match(/^#+/)[0].length;
+  const next=lines.findIndex((s,i)=>i>0 && /^#{1,6} /.test(s) && s.match(/^#+/)[0].length<=own);
   const hash=t=>createHash('sha256').update(t).digest('hex');
   const mixed=structuredClone(spec);
   mixed.sources[law.id]={path:ls.path,classification:'SOURCE',sha256:hash(ls.text),sectionSha256:hash((next<0?lines:lines.slice(0,next)).join('\n').trimEnd())};
-  mixed.figures[0].layers.push({id:'law',evidence:'Source',origin:'source',sources:[law.id]});
+  mixed.figures[0].layers.push({id:'law',name:'Price law',evidence:'Source',origin:'source',sources:[law.id]});
   assert.equal(evidenceIndex(context,mixed).figures[0].layers.at(-1).evidence,'Source');
   mixed.figures[0].layers.at(-1).evidence='Schematic';
   assert.throws(()=>evidenceIndex(context,mixed),/law incompatible or missing evidence/);
@@ -96,11 +98,11 @@ export async function evaluateEvidence({root,record}) {
   record('published-wording','original proof and exact approved fixture pass; visible, metadata, ARIA, SVG, forged source and changed approval fail',{proofStructure:true,metadata:true,linkedData:true,accessibleNames:true});
   const figure = index.figures.find(f=>f.id==='V1');
   const surfaces = ['caption','legend','table','alternative','reader'];
-  const marks=surface=>figure.layers.map(layer=>'<span data-layer="'+layer.id+'" data-evidence-surface="'+surface+'">'+layer.evidence+'</span>').join(' ');
+  const marks=surface=>figure.layers.map(layer=>'<span>'+layer.name+' · <span data-layer="'+layer.id+'" data-evidence-surface="'+surface+'">'+layer.evidence+'</span></span>').join(' ');
   const panel='<figure data-figure="V1" data-evidence="Illustration" aria-describedby="alt">'+
     '<figcaption><span data-frame-evidence>Illustration</span>'+marks('caption')+'</figcaption>'+
     '<ul aria-label="Figure legend"><li>'+marks('legend')+'</li></ul>'+
-    '<table><tbody><tr><td>'+marks('table')+'</td></tr></tbody></table>'+
+    '<table><tbody><tr><th scope="row">'+marks('table')+'</th></tr></tbody></table>'+
     '<div id="alt">'+marks('alternative')+'</div><div role="group" aria-label="Evidence by layer">'+marks('reader')+'</div></figure>';
   const insert = part => html.replace('</main>',part+'</main>');
   check(insert(panel));
@@ -109,7 +111,11 @@ export async function evaluateEvidence({root,record}) {
   assert.throws(()=>check(insert(panel.replace(' data-evidence="Illustration"',''))),/V1 has missing evidence/);
   assert.throws(()=>check(insert(panel.replace('data-evidence-surface="table"','data-evidence-surface="legend"'))),/V1 assumption misplaced or hidden legend evidence/);
   assert.throws(()=>check(insert(panel.replace('data-layer="motion" data-evidence-surface="caption">Illustration','data-layer="motion" data-evidence-surface="caption">Derived'))),/V1 motion omits its evidence label/);
-  assert.throws(()=>check(insert(panel.replace('<table>','<table hidden>'))),/misplaced or hidden table evidence/);
+  assert.throws(()=>check(insert(panel.replace('<table>','<table hidden>'))),/omits its evidence label/);
+  assert.throws(()=>check(insert(panel.replace('>Derived</span>','><span hidden>Derived</span></span>'))),/omits its evidence label/);
+  assert.throws(()=>check(insert(panel.replace('<table>','<table role="presentation">'))),/misplaced or hidden table evidence/);
+  assert.throws(()=>check(insert(panel.replace('aria-describedby="alt"','aria-describedby="proof"'))),/misplaced or hidden alternative evidence/);
+  assert.throws(()=>check(insert(panel.replace('data-layer="motion" data-evidence-surface="caption">Illustration','data-layer="motion" data-evidence-surface="caption"><span aria-hidden="true">Illustration</span>'))),/omits its evidence label/);
   assert.throws(()=>check(insert(panel.replace('data-frame-evidence','data-no-label'))),/missing visible frame evidence/);
   const quotePath='proofs/CP-005-standing.md';
   const originals=context.sourceText.get(quotePath).split('\n');

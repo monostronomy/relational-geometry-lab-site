@@ -16,7 +16,7 @@
       "classification": "DERIVED",
       "path": "proofs/CP-005-standing.md",
       "sha256": "afd3f4f33aed2f9610043ff9241f0d3fedfa1eacaf52256b5553ff3e3edb6f1f",
-      "sectionSha256": "629cd124ae4f4a59763a5f4f1221feb9ef9f221110ba670f386700ecdbcefbb8"
+      "sectionSha256": "809605549532e571f3f765fc12473e27e6e9ecd58d9872a70256da66bf3983bb"
     },
     "EXP-003": {
       "classification": "EXPERIMENT",
@@ -28,13 +28,13 @@
       "classification": "DERIVED",
       "path": "proofs/CP-006-detuning.md",
       "sha256": "4025fbe5ad8a7fccb74ba3100a525df94d6acf5b2dd3edeedd959637b2fa2168",
-      "sectionSha256": "e113e9283ca8c3592f45cc401707d2747d7d122c11254287feee15bf7caf066d"
+      "sectionSha256": "8b32ea26d2ad0c9846e2833bf98f969e2195efd41f44ebb11f3ef65e734452b6"
     },
     "R-033": {
       "classification": "DERIVED",
       "path": "proofs/CP-006-other-phases.md",
       "sha256": "b17045e09d83442003f92b154af5eaed5a9e907427272927480b14c7566f758a",
-      "sectionSha256": "ecf4d1bb963f01a32794d3be4f7fdfd1933011a4d21d7381d16b43cbdb9f9861"
+      "sectionSha256": "8214e2e020fa7fae203389ae393ff8bbcd542274cbed5cafc53411dde0410b34"
     }
   },
   "figures": [
@@ -52,7 +52,8 @@
           "origin": "model",
           "sources": [
             "M-003"
-          ]
+          ],
+          "name": "Model geometry"
         },
         {
           "id": "motion",
@@ -61,7 +62,8 @@
           "sources": [
             "R-017",
             "R-024"
-          ]
+          ],
+          "name": "Numerical motion"
         },
         {
           "id": "expansion",
@@ -69,7 +71,8 @@
           "origin": "formula",
           "sources": [
             "R-024"
-          ]
+          ],
+          "name": "Small-amplitude expansion"
         },
         {
           "id": "initial-data",
@@ -82,7 +85,8 @@
           "keys": [
             "measurements.*.initial_radius",
             "measurements.*.period"
-          ]
+          ],
+          "name": "Saved shooting data"
         }
       ]
     },
@@ -106,7 +110,8 @@
           "keys": [
             "predicted_half_coefficients.*",
             "half_phase_limits.*"
-          ]
+          ],
+          "name": "Analytic prediction"
         },
         {
           "id": "samples",
@@ -120,7 +125,8 @@
             "measurements.*.amplitude",
             "measurements.*.steps_per_quarter",
             "measurements.*.half_detuning_coefficients.*"
-          ]
+          ],
+          "name": "Recorded integration"
         },
         {
           "id": "extrapolation",
@@ -132,7 +138,8 @@
           "dataset": "EXP-003",
           "keys": [
             "measurements.*.half_detuning_coefficients.*"
-          ]
+          ],
+          "name": "Two-point extrapolation"
         }
       ]
     }
