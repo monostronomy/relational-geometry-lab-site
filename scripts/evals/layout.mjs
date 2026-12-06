@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { build } from 'astro';
 import { prepareFonts } from '../fonts.mjs';
@@ -9,7 +9,8 @@ const require = createRequire(import.meta.url);
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
 export async function evaluateLayout({ root, evidence, record }) {
   await prepareFonts(root);
-  const output = mkdtempSync(join(evidence, 'fixture-'));
+  mkdirSync(join(root,'.astro'), {recursive:true});
+  const output = mkdtempSync(join(root,'.astro','layout-fixture-'));
   let browser;
   try {
     // Test-only routes use the same layouts; a normal build never emits them.
@@ -55,6 +56,8 @@ export async function evaluateLayout({ root, evidence, record }) {
     const accentResults = [];
     for (const theme of ['dark','light']) {
       await page.selectOption('[data-pref="theme"]', theme);
+      for (const base of ['tinted','neutral']) {
+      await page.selectOption('[data-pref="base"]',base);
       for (const accent of ['indigo','orange','emerald','volt','crimson','gold','graphite']) {
         await page.selectOption('[data-pref="accent"]', accent);
         const colors = await page.evaluate(() => {
@@ -74,7 +77,8 @@ export async function evaluateLayout({ root, evidence, record }) {
         const fallback = accent === 'graphite' || (theme === 'light' && ['orange','emerald','volt','gold'].includes(accent));
         assert.equal(colors['focus-ring'], fallback ? (theme === 'dark' ? 'rgb(145, 201, 224)' : 'rgb(31, 111, 139)') : colors['accent-primary']);
         assert.equal(colors['series-1'], theme === 'dark' ? 'rgb(90, 153, 255)' : 'rgb(20, 72, 196)');
-        accentResults.push({theme,accent,link,focus});
+        accentResults.push({theme,base,accent,link,focus});
+      }
       }
     }
     await page.locator('[data-reset-settings]').click();
@@ -191,11 +195,20 @@ export async function evaluateLayout({ root, evidence, record }) {
     await page.locator('.mobile-nav a[href="#example"]').focus();
     await page.keyboard.press('Enter');
     assert.equal(new URL(page.url()).hash, '#example');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await page.emulateMedia({media:'print'});
+    assert.equal(await page.locator('.prose h1').evaluate(e => getComputedStyle(e).color),'rgb(17, 24, 39)');
     assert.equal(await page.locator('.topbar').isVisible(), false);
     assert.equal(await page.locator('.provenance').isVisible(), true);
     await page.emulateMedia({media:'screen'});
     await page.goto('https://reader.test/fixture/explorer/');
+    for (const width of [375,1280]) {
+      await page.setViewportSize({width,height:800});
+      await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+      const violations = await page.evaluate(async () => (await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(v => v.id));
+      assert.deepEqual(violations,[]);
+      scans.push({layout:'explorer',width,violations});
+    }
     for (const name of ['Explorer controls','Explorer data']) {
       await page.getByRole('complementary',{name}).focus();
       assert.equal(await page.getByRole('complementary',{name}).evaluate(n => n === document.activeElement), true);
@@ -203,8 +216,10 @@ export async function evaluateLayout({ root, evidence, record }) {
     for (const javaScriptEnabled of [false,true]) {
       const alternate = await contextFor({javaScriptEnabled, viewport:{width:375,height:800}, colorScheme:'light'});
       if (javaScriptEnabled) await alternate.addInitScript(() => Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError');}}));
-      const p = await alternate.newPage(); await p.goto('https://reader.test/fixture/reading/');
+      const p = await alternate.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto('https://reader.test/fixture/reading/');
       assert.ok(await p.locator('main h1').isVisible());
+      assert.equal(await p.locator('[data-js-controls]').isVisible(),javaScriptEnabled);
+      assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--series-1').trim().toLowerCase()),'#1448c4');
       await p.locator('.mobile-nav summary').click(); await p.locator('.mobile-nav a[href="#proof"]').click();
       assert.equal(new URL(p.url()).hash, '#proof');
       await alternate.close();

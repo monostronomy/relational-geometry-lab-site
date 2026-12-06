@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { prepareFonts } from '../fonts.mjs';
+
 const upstream = 'https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB.git';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -29,7 +31,8 @@ function inventory(dir, prefix = '') {
   return result;
 }
 
-export function evaluatePin({ root, evidence, record }) {
+export async function evaluatePin({ root, evidence, record }) {
+  await prepareFonts(root);
   const scratch = mkdtempSync(join(tmpdir(), 'reader-pin-'));
   const fixture = join(scratch, 'site');
   const lab = join(fixture, 'content/lab');

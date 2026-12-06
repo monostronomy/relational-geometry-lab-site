@@ -22,7 +22,16 @@ export async function prepareFonts(root, { online = false } = {}) {
     if (!online) throw new Error(source.family + ' missing or changed. Run node scripts/prepare-fonts.mjs before the offline build.');
     const response = await fetch(source.url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
     if (!response.ok) throw new Error(source.family + ': publisher returned HTTP ' + response.status);
-    const bytes = Buffer.from(await response.arrayBuffer());
+    const limit = 2 * 1024 * 1024;
+    if (Number(response.headers.get('content-length')) > limit) throw new Error(source.family + ': font exceeds 2 MiB');
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > limit) throw new Error(source.family + ': font exceeds 2 MiB');
+      chunks.push(chunk);
+    }
+    const bytes = Buffer.concat(chunks,size);
     if (!matches(bytes, source)) throw new Error(source.family + ': unexpected publisher file. Review the download and license.');
     const temporary = file + '.' + randomUUID();
     try { await writeFile(temporary, bytes, { flag: 'wx' }); await rename(temporary, file); }

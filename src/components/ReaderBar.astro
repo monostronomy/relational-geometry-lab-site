@@ -4,7 +4,7 @@ interface Props { items?: { id: string; title: string }[] }
 const { items = [] } = Astro.props;
 ---
 <header class="topbar">
-  <a class="brand" href="/" aria-label="Relational Geometry Lab home">RGL</a>
+  <a class="brand" href="/" aria-label="RGL, Relational Geometry Lab home">RGL</a>
   {items.length > 0 && <details class="mobile-nav"><summary>On this page</summary><Toc items={items} /></details>}
   <div class="actions" data-js-controls hidden>
     <button type="button" data-toggle-theme>Theme</button>

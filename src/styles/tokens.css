@@ -230,6 +230,14 @@ body { margin: 0; background: var(--canvas); color: var(--text-primary); font: v
     --accent-text: #4F46E5;
     --focus-fallback: #1F6F8B;
     --figure-bg: var(--canvas-raised);
+    --series-1: #1448C4;
+  --series-2: #C76E0B;
+  --series-3: #0B8F7C;
+  --series-4: #6A2150;
+  --series-5: #A8140C;
+  --series-ref: #4B5563;
+  --div-1: #1448C4; --div-2: #5881D5; --div-3: #9CB3E2; --div-4: #E3E5EA;
+  --div-5: #C9B0A3; --div-6: #AD7D5E; --div-7: #8E4A0C;
   }
 }
 

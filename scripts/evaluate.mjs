@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { evaluatePin } from './evals/pin.mjs';
 import { evaluateLayout } from './evals/layout.mjs';
 
+process.env.ASTRO_TELEMETRY_DISABLED = '1';
 const root = process.cwd();
 const args = process.argv.slice(2);
 const ticket = n => 'SITE-' + String(n).padStart(3, '0');

@@ -39,5 +39,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: reader-evidence
-          path: artifacts/
+          path: |
+            artifacts/SITE-001/*.json
+            artifacts/SITE-001/*.log
+            artifacts/SITE-004/*.json
+            artifacts/SITE-004/*.png
           if-no-files-found: error

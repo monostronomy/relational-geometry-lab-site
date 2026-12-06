@@ -1,15 +1,13 @@
-const defaults = { theme: 'system', base: 'tinted', size: 'normal', accent: 'indigo', font: 'a' };
-const choices = { theme: ['system', 'dark', 'light'], base: ['tinted', 'neutral'], size: ['small', 'normal', 'large'], accent: ['indigo','orange','emerald','volt','crimson','gold','graphite'], font: ['a','b','c'] };
-type Preference = keyof typeof defaults;
-const prefs = { ...defaults };
-const storageKey = 'rgl-reading';
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
-  for (const key of Object.keys(defaults) as Preference[]) if (choices[key].includes(saved?.[key])) prefs[key] = saved[key];
-} catch { /* A blocked or stale preference does not affect navigation. */ }
-
-const themeMedia = matchMedia('(prefers-color-scheme: light)');
-function activeTheme() { return prefs.theme === 'system' ? (themeMedia.matches ? 'light' : 'dark') : prefs.theme; }
+import './references';
+type Preference = 'theme' | 'base' | 'size' | 'accent' | 'font';
+type Values = Record<Preference, string>;
+declare global {
+  interface Window {
+    rglReader: { defaults: Values; choices: Record<Preference, string[]>; prefs: Values; storageKey: string;
+      themeMedia: MediaQueryList; activeTheme(): string; apply(): void };
+  }
+}
+const { defaults, choices, prefs, storageKey, themeMedia, activeTheme, apply } = window.rglReader;
 function sizeReadingColumn() {
   const prose = document.querySelector<HTMLElement>('main.prose');
   if (!prose) return;
@@ -26,12 +24,7 @@ function sizeReadingColumn() {
   prose.style.setProperty('--reading-width', width + 'px');
 }
 function renderSettings() {
-  const root = document.documentElement;
-  root.dataset.theme = activeTheme();
-  root.dataset.base = prefs.base;
-  root.dataset.size = prefs.size;
-  root.dataset.accent = prefs.accent;
-  root.dataset.font = prefs.font;
+  apply();
   sizeReadingColumn();
   document.querySelectorAll<HTMLSelectElement>('[data-pref]').forEach(select => {
     select.value = prefs[select.dataset.pref as Preference];
@@ -58,65 +51,8 @@ document.querySelectorAll<HTMLAnchorElement>('.mobile-nav a').forEach(link => {
   link.addEventListener('click', () => { link.closest('details')?.removeAttribute('open'); });
 });
 
-let timer: number | undefined;
-let closeTimer: number | undefined;
-let owner: HTMLAnchorElement | null = null;
-let originalDescription: string | null = null;
-let bubble: HTMLElement | null = null;
-function dismiss() {
-  window.clearTimeout(timer);
-  window.clearTimeout(closeTimer);
-  if (originalDescription) owner?.setAttribute('aria-describedby', originalDescription);
-  else owner?.removeAttribute('aria-describedby');
-  bubble?.remove();
-  owner = null;
-  originalDescription = null;
-  bubble = null;
-}
-function preview(link: HTMLAnchorElement) {
-  dismiss();
-  owner = link;
-  originalDescription = link.getAttribute('aria-describedby');
-  timer = window.setTimeout(() => {
-    bubble = document.createElement('div');
-    bubble.className = 'reference-preview';
-    bubble.id = 'reference-preview';
-    bubble.setAttribute('role', 'tooltip');
-    bubble.textContent = link.dataset.preview ?? '';
-    document.body.append(bubble);
-    const rect = link.getBoundingClientRect();
-    bubble.style.left = Math.max(8, Math.min(rect.left, innerWidth - bubble.offsetWidth - 8)) + 'px';
-    bubble.style.top = (rect.bottom + bubble.offsetHeight + 8 < innerHeight ? rect.bottom + 4 : Math.max(4, rect.top - bubble.offsetHeight - 4)) + 'px';
-    link.setAttribute('aria-describedby', [originalDescription, bubble.id].filter(Boolean).join(' '));
-    bubble.addEventListener('pointerenter', () => window.clearTimeout(closeTimer));
-    bubble.addEventListener('pointerleave', () => { if (document.activeElement !== link) dismiss(); });
-  }, 300);
-}
-document.querySelectorAll<HTMLAnchorElement>('a[data-preview]').forEach(link => {
-  link.addEventListener('pointerenter', () => preview(link));
-  link.addEventListener('focus', () => preview(link));
-  link.addEventListener('blur', dismiss);
-  link.addEventListener('pointerleave', e => {
-    if (e.relatedTarget === bubble || document.activeElement === link) return;
-    if (!bubble) dismiss();
-    else closeTimer = window.setTimeout(dismiss, 180);
-  });
-});
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  dismiss();
-  for (const open of document.querySelectorAll<HTMLDetailsElement>('.topbar details[open]')) {
-    open.open = false;
-    open.querySelector('summary')?.focus();
-  }
-});
-document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button => {
-  button.hidden = false;
-  button.addEventListener('click', async () => {
-    const source = document.getElementById(button.dataset.copy ?? '');
-    const status = button.nextElementSibling;
-    if (!source || !status) return;
-    try { await navigator.clipboard.writeText(source.textContent ?? ''); status.textContent = 'Copied'; }
-    catch { status.textContent = 'Select the source to copy it.'; }
-  });
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const menu = document.activeElement?.closest<HTMLDetailsElement>('.topbar details[open]');
+  if (menu) { menu.open = false; menu.querySelector('summary')?.focus(); }
 });

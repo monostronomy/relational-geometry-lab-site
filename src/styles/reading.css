@@ -1,7 +1,7 @@
 .skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 6; background: var(--canvas); padding: .5rem; }
 .skip-link:focus { top: .5rem; }
 .topbar { position: sticky; top: 0; z-index: 3; height: 56px; display: flex; align-items: center; gap: 1rem; padding-inline: clamp(1rem, 2vw, 2rem); border-bottom: 1px solid var(--border); background: var(--canvas); }
-.brand { text-decoration: none; color: var(--text-primary); font-weight: 650; letter-spacing: -.025em; }
+.brand { text-decoration: none; color: var(--text-primary); letter-spacing: -.025em; }
 .topbar .actions { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
 .topbar summary { min-height: 32px; display: flex; align-items: center; }
 .settings { position: relative; }
@@ -59,3 +59,7 @@ pre { background: var(--canvas-sunken); padding: .8rem; overflow: auto; }
 .brand { font: 400 var(--fs-h1)/1 var(--font-display); }
 .prose .numbered-id { font-weight: 400; }
 .settings-menu { max-height: min(70vh, 32rem); overflow: auto; box-shadow: var(--shadow-1); }
+
+html { scroll-padding-top: 72px; }
+.topbar summary::after { content: "▾"; margin-left: .3em; }
+.topbar details[open] > summary::after { content: "▴"; }
