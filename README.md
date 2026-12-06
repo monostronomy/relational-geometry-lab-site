@@ -18,6 +18,8 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
+SITE-002 indexes the source lines for 132 records at CP-007. The catalog preserves the lab's classification, qualified question dispositions and references in the independent reviews. Run `node scripts/evaluate.mjs SITE-002` to reproduce its inventory and mutation checks.
+
 SITE-001 supplies the static build, data downloads, provenance footer and pin evaluation. The source catalog is under review in [PR 2](https://github.com/monostronomy/relational-geometry-lab-site/pull/2). The reading layout is in [PR 3](https://github.com/monostronomy/relational-geometry-lab-site/pull/3). The first preview will include the standing-wave proof and five EXP-003 frequency panels. Only mono merges site releases. [Build plan and tickets](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/buildplan.md) · [Acceptance evaluations](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/site-evals.md)
 
 For reuse, consult the [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
