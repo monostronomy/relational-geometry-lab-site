@@ -10,11 +10,27 @@ try {
 
 const themeMedia = matchMedia('(prefers-color-scheme: light)');
 function activeTheme() { return prefs.theme === 'system' ? (themeMedia.matches ? 'light' : 'dark') : prefs.theme; }
+function sizeReadingColumn() {
+  const prose = document.querySelector<HTMLElement>('main.prose');
+  if (!prose) return;
+  const sample = Array.from(prose.querySelectorAll('p'))
+    .filter(p => !p.closest('aside, figure, table') && !p.querySelector('code, math, svg'))
+    .map(p => p.textContent?.trim() ?? '').filter(t => t.length > 70).join(' ').slice(0, 4096);
+  const context = document.createElement('canvas').getContext('2d');
+  if (!sample || !context) return;
+  const style = getComputedStyle(prose);
+  context.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+  // The same system-ui stack has substantially different character widths
+  // on different systems. Allow room for whole-word wraps within 64ch.
+  const width = context.measureText(sample).width / Array.from(sample).length * 74;
+  prose.style.setProperty('--reading-width', width + 'px');
+}
 function renderSettings() {
   const root = document.documentElement;
   root.dataset.theme = activeTheme();
   root.dataset.base = prefs.base;
   root.dataset.size = prefs.size;
+  sizeReadingColumn();
   document.querySelectorAll<HTMLSelectElement>('[data-pref]').forEach(select => {
     select.value = prefs[select.dataset.pref as Preference];
   });
@@ -25,6 +41,7 @@ function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch { /* In-tab settings still work. */ }
 }
 renderSettings();
+void document.fonts.ready.then(sizeReadingColumn);
 themeMedia.addEventListener('change', renderSettings);
 document.querySelector<HTMLElement>('[data-js-controls]')?.removeAttribute('hidden');
 document.querySelectorAll<HTMLSelectElement>('[data-pref]').forEach(select => {

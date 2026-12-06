@@ -7,7 +7,7 @@
 .settings { position: relative; }
 .settings-menu { position: absolute; right: 0; top: 100%; display: grid; gap: .75rem; padding: 1rem; min-width: 13rem; background: var(--canvas); border: 1px solid var(--border); }
 .settings-menu label { display: grid; gap: .25rem; }
-.reading-grid, .provenance { max-width: 72rem; margin-inline: auto; padding-inline: clamp(1rem, 2vw, 2rem); }
+.reading-grid, .provenance { max-width: 1440px; margin-inline: auto; padding-inline: clamp(1rem, 2vw, 2rem); }
 .reading-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 2rem; padding-top: 2.5rem; }
 .toc { align-self: start; position: sticky; top: 80px; font-size: .875rem; }
 .toc h2 { font-size: 1rem; margin: 0 0 .5rem; }
@@ -20,7 +20,7 @@
 .prose h2 { font-size: 1.5rem; margin: 1.9rem 0 .7rem; }
 .prose p { margin: 0 0 1em; }
 .prose :is(h1,h2,h3,section)[id] { scroll-margin-top: 80px; }
-.prose header, .reader-section { display: grid; grid-template-columns: minmax(0, var(--measure)) 280px; gap: 2rem; }
+.prose header, .reader-section { display: grid; grid-template-columns: minmax(0, min(var(--measure), var(--reading-width, var(--measure)))) 280px; gap: 2rem; }
 .prose header > *, .section-copy { grid-column: 1; min-width: 0; }
 .sidenote { grid-column: 2; align-self: start; border-inline-start: 2px solid var(--border); padding-inline-start: .875rem; color: var(--text-muted); font-size: .9375rem; }
 .numbered-id { font-family: var(--font-display); }
