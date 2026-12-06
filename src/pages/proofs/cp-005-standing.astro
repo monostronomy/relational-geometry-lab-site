@@ -1,5 +1,6 @@
 ---
 import 'katex/dist/katex.min.css';
+import Claim from '../../components/Claim.astro';
 import Provenance from '../../components/Provenance.astro';
 import { proofContext, renderProof, standing } from '../../../scripts/proof.mjs';
 const context = await proofContext(undefined, import.meta.env.READER_MANIFEST);
@@ -12,7 +13,7 @@ const proof = await renderProof(standing, context.prepared.get(standing), contex
 <meta name="description" content="Read the construction of an exact periodic standing wave in the four-site model."/></head>
 <body>
 <a href="/">Relational Geometry Lab</a>
-<main id="proof" set:html={proof.code}></main>
+<main id="proof"><article data-lab-proof={standing} set:html={proof.code}></article><Claim entry={context.entries.get('R-024')!} entries={context.entries} commitBase={context.commitBase} /></main>
 <p><a href={context.commitBase + '/' + standing}>Original proof at this revision</a></p>
 <Provenance manifest={context.manifest} />
 <script>

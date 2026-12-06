@@ -1,0 +1,22 @@
+---
+import type { Entry } from '../content/index.ts';
+import { claimView } from '../content/evidence.ts';
+interface Props { entry:Entry; entries:Map<string,Entry>; commitBase:string }
+const {entry,entries,commitBase} = Astro.props;
+const claim = claimView(entry,entries);
+const source = (path:string) => commitBase+'/'+path.split('/').map(encodeURIComponent).join('/');
+const cited = (path:string,line:number) => source(path)+'?plain=1#L'+line;
+---
+<aside class="claim-status" aria-label={'Evidence for '+entry.id}>
+  <p>{claim.badge && <span class="badge"><span aria-hidden="true">{claim.glyph}</span> {claim.badge}</span>}
+    {claim.open && claim.badge !== 'Open' && <span class="badge">□ Open</span>}
+    <a href={cited(entry.statement.path,entry.statement.line)}>Source for {entry.id}</a></p>
+  {claim.partialAnswers.map(id => { const q=entries.get(id)!; return <p><a href={cited(q.source.path,q.source.line)}>Partial answer to {id}</a></p>; })}
+  <p>Formal proof check: {claim.formal}.
+    {claim.reviewPaths.map(path => <a href={source(path)}> Research review ({path.split('/').pop()?.replace('.md','')})</a>)}</p>
+</aside>
+<style>
+ .claim-status { margin-block: 1rem; font-size: .875rem; }
+ .badge { color: inherit; border: 1px solid currentColor; padding: .15em .4em; font-size: max(11px,.8em); }
+ .claim-status p { margin-block: .4rem; }
+</style>
