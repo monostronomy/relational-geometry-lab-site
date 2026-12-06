@@ -28,14 +28,20 @@ jobs:
         with:
           run_install: false
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/prepare-fonts.mjs
       - run: pnpm build
       - run: pnpm exec astro check
       - run: node scripts/evaluate.mjs SITE-001
+      - run: node scripts/evaluate.mjs SITE-004
       - run: python3 -m unittest discover -s tests -q
         working-directory: content/lab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: pin-evidence
-          path: artifacts/SITE-001/
+          name: reader-evidence
+          path: |
+            artifacts/SITE-001/*.json
+            artifacts/SITE-001/*.log
+            artifacts/SITE-004/*.json
+            artifacts/SITE-004/*.png
           if-no-files-found: error
