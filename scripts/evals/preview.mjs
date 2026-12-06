@@ -70,7 +70,7 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
       if(response.status()===301)return;
       responses.push((async()=>{
         const headers=new Headers(await response.allHeaders());
-        if(path===missingPath)assert.equal(response.status(),404);
+        if(path===missingPath){assert.equal(response.status(),404);assertPolicy(headers,path,{checkCache:false});}
         else {assert.equal(response.status(),200,path);assertPolicy(headers,path);}
         assert.equal(headers.has('set-cookie'),false,path);
         if(hosted && routes.includes(path))assert.match(headers.get('x-robots-tag')??'',/noindex/i);
@@ -192,7 +192,8 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
     assert.equal(redirect.status,301,from);assert.equal(new URL(redirect.headers.get('location'),origin).href,origin+to);
   }
   const missing=await fetch(origin+missingPath,{redirect:'error',signal:AbortSignal.timeout(15000)});
-  assert.equal(missing.status,404);assert.equal(hash(Buffer.from(await missing.arrayBuffer())),hash(readFileSync(join(dist,'404.html'))));
+  assert.equal(missing.status,404);assertPolicy(missing.headers,missingPath,{checkCache:false});
+  assert.equal(hash(Buffer.from(await missing.arrayBuffer())),hash(readFileSync(join(dist,'404.html'))));
   for(const enabled of [true,false])record(enabled?'hosted-preview':'hosted-no-script','Genuine Pages response headers, first-party assets and anchored navigation',await crawl({dist,files,evidence,origin,enabled,hosted:true}));
   if(!process.env.RGL_REVIEW_COMMENT)return ['mono preview, accessibility and Pages settings review'];
   const id=process.env.RGL_REVIEW_COMMENT;

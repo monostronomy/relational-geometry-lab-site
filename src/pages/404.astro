@@ -3,9 +3,11 @@ import Provenance from '../components/Provenance.astro';
 import {readLab} from '../../scripts/lab.mjs';
 import '../styles/tokens.css';
 import '../styles/reading.css';
+import '../styles/print.css';
+import preferencesURL from '../ui/initial-preferences.js?url';
 const manifest=import.meta.env.READER_MANIFEST ?? readLab().manifest;
 ---
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Page not found · Relational Geometry Lab</title></head>
+<html lang="en"><head><meta charset="utf-8"/><script is:inline src={preferencesURL}></script><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Page not found · Relational Geometry Lab</title></head>
 <body><main class="missing-page"><h1>Page not found</h1><p>This address has no page in this revision of the reader.</p><p><a href="/">Return to Relational Geometry Lab</a></p></main><Provenance {manifest}/></body></html>
 <style>.missing-page {max-width:50rem;margin:4rem auto;padding:0 1rem}</style>

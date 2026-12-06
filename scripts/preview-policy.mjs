@@ -48,12 +48,13 @@ export function checkStatic(root,dist){
   for(const file of content)inspectHTML(readFileSync(join(dist,file),'utf8'),file,inventory);
   return files;
 }
-export function assertPolicy(headers,path) {
+export function assertPolicy(headers,path,{checkCache=true}={}) {
   const csp=headers.get('content-security-policy')??'';
   const rules=new Map(csp.split(';').map(v=>v.trim().split(/\s+/)).filter(p=>p[0]).map(([key,...v])=>[key,v.join(' ')]));
   const required={"default-src":"'none'","script-src":"'self'","script-src-attr":"'none'","style-src":"'self'","style-src-attr":"'unsafe-inline'","font-src":"'self'","connect-src":"'self'","frame-ancestors":"'none'","object-src":"'none'","form-action":"'none'","base-uri":"'none'","img-src":"'self' data:"};
   if(rules.size!==Object.keys(required).length || Object.entries(required).some(([k,v])=>rules.get(k)!==v) || headers.get('x-content-type-options')!=='nosniff')throw Error(path+' has unexpected response policy');
   if(headers.get('referrer-policy')!=='no-referrer' || headers.get('x-frame-options')!=='DENY')throw Error(path+' missing document safety headers');
+  if(!checkCache)return;
   const cache=(headers.get('cache-control')??'').toLowerCase().split(',').map(v=>v.trim());
   const directives=path.startsWith('/_astro/')?['immutable','max-age=31536000','public']:['max-age=0','must-revalidate','public'];
   if(cache.sort().join()!==directives.sort().join())throw Error(path+' has incorrect caching '+cache.join(','));
@@ -61,6 +62,6 @@ export function assertPolicy(headers,path) {
 }
 export function previewOrigin(value) {
   const parsed=new URL(value);
-  if(!/^https:\/\/[a-f0-9]{8,64}\.relational-geometry-lab-site\.pages\.dev\/?$/.test(value))throw Error('Use the commit-specific HTTPS Pages deployment URL for this project');
+  if(!/^https:\/\/[a-f0-9]{8,64}\.relational-geometry-lab-site\.pages\.dev\/?$/.test(value))throw Error('Use the immutable HTTPS Pages deployment URL for this project');
   return parsed.origin;
 }
