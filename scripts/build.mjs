@@ -5,7 +5,10 @@ import { proofContext } from './proof.mjs';
 import { evidenceIndex } from './evidence.mjs';
 import { auditOutput } from './publication.mjs';
 
+import { prepareFonts } from './fonts.mjs';
+
 const root = process.cwd();
+await prepareFonts(root);
 const nodePin = (await readFile(join(root, '.node-version'), 'utf8')).trim();
 if (process.versions.node !== nodePin) throw new Error('Expected Node ' + nodePin + ', actual ' + process.versions.node);
 const { manifest, assets } = readLab(root);

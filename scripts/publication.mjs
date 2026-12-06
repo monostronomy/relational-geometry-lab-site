@@ -121,7 +121,8 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
           const expected = figure.layers.find(l => l.id === layer);
           if (!expected || !leafLabel(item,expected.evidence)) throw new Error(route+': '+id+' '+layer+' omits its evidence label');
           const named=parent=>normalized(visible(parent)).includes(expected.name);
-          const itemName=chain.slice(1).find(p=>['span','li','p','th','td','dd'].includes(p.tagName) && named(p));
+          const owner=chain.slice(1).find(p=>['span','li','p','th','td','dd'].includes(p.tagName));
+          const itemName=owner && named(owner) && figure.layers.every(l=>l.id===layer || !normalized(visible(owner)).includes(l.name));
           const table=chain.find(n=>n.tagName==='table');
           const location = {
             caption:inside('figcaption'), table:table && !['presentation','none'].includes(attribute(table,'role')) && chain.some(n=>n.tagName==='th' && attribute(n,'scope')==='row' && named(n)),

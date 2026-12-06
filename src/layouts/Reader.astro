@@ -1,0 +1,27 @@
+---
+import { readLab } from '../../scripts/lab.mjs';
+import preferencesURL from '../ui/initial-preferences.js?url';
+import ReaderBar from '../components/ReaderBar.astro';
+import Toc from '../components/Toc.astro';
+import Provenance from '../components/Provenance.astro';
+import '../styles/tokens.css';
+import '../styles/reading.css';
+import '../styles/print.css';
+interface Props { manifest?: ReturnType<typeof readLab>['manifest']; title: string; description: string; items: { id: string; title: string }[]; claimId?: string }
+const { title, description, items, claimId } = Astro.props;
+const manifest = Astro.props.manifest ?? import.meta.env.READER_MANIFEST ?? readLab().manifest;
+---
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8" /><script is:inline src={preferencesURL}></script><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title === 'Relational Geometry Lab' ? title : title + ' · Relational Geometry Lab'}</title>
+  <meta name="description" content={description} />
+</head><body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <ReaderBar items={items} />
+  <div class="reading-grid">
+    <aside class="toc"><h2>On this page</h2><Toc items={items} /></aside>
+    <main class="prose" id="main" tabindex="-1"><header><h1>{claimId && <span class="numbered-id">{claimId} · </span>}{title}</h1></header><slot /></main>
+  </div>
+  <Provenance manifest={manifest} />
+</body></html>

@@ -3,15 +3,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluatePin } from './evals/pin.mjs';
 import { evaluateCatalog } from './evals/catalog.mjs';
-
-import { evaluateEvidence } from './evals/evidence.mjs';
 import { evaluateProof } from './evals/proof.mjs';
+import { evaluateEvidence } from './evals/evidence.mjs';
+import { evaluateFigures } from '../tests/figures/evaluate.mjs';
+import { evaluateLayout } from './evals/layout.mjs';
 
+process.env.ASTRO_TELEMETRY_DISABLED = '1';
 const root = process.cwd();
 const args = process.argv.slice(2);
 const ticket = n => 'SITE-' + String(n).padStart(3, '0');
 const lastTicket = [9, 13, 17, 23];
-const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog], ['SITE-003', evaluateProof], ['SITE-005', evaluateEvidence]]);
+const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog], ['SITE-003', evaluateProof], ['SITE-004', evaluateLayout], ['SITE-005', evaluateEvidence], ['SITE-006', evaluateFigures]]);
 const slice = args[0] === '--slice' && args.length === 2 && /^[1-4]$/.test(args[1]) ? Number(args[1]) : 0;
 if (!slice && (args.length !== 1 || !suites.has(args[0]))) {
   console.error('Expected an implemented ticket (' + [...suites.keys()].join(', ') + ') or --slice 1 through 4');
@@ -36,7 +38,8 @@ try {
     const run = suites.get(id);
     if (!run) { report.pending.push(id); continue; }
     const start = report.cases.length;
-    await run({ root, evidence, record: (check, expected, actual) => report.cases.push({ ticket: id, check, expected, actual }) });
+    const remaining = await run({ root, evidence, record: (check, expected, actual) => report.cases.push({ ticket: id, check, expected, actual }) });
+    if (remaining) report.pending.push(...remaining);
     if (report.cases.length === start) throw new Error(id + ' ran zero cases');
   }
   if (slice) report.pending.push('hosted preview and human release acceptance for slice ' + slice);

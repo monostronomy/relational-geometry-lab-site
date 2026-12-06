@@ -1,0 +1,28 @@
+---
+import Reader from '../../src/layouts/Reader.astro';
+import Figure from '../../src/components/figures/Figure.astro';
+import SiteDiagram from '../../src/components/figures/SiteDiagram.astro';
+import Stage from '../../src/components/figures/Stage.astro';
+import { labData } from '../../src/lib/labData.ts';
+import { fixtureMotion } from './fixture-model.ts';
+const {manifest,dataFor}=await labData('V3');
+const data=dataFor('samples') as {measurements:{amplitude:number;steps_per_quarter:number;half_detuning_coefficients:{shear:number}}[];predicted_half_coefficients:{shear:number}};
+const sample=data.measurements.find(row=>row.amplitude===.08 && row.steps_per_quarter===256)!;
+const fine=data.measurements.filter(r=>r.steps_per_quarter===256).sort((a,b)=>a.amplitude-b.amplitude);
+const estimate=(4*fine[0]!.half_detuning_coefficients.shear-fine[1]!.half_detuning_coefficients.shear)/3;
+const rows=[{layer:'prediction',label:'Shear prediction at zero amplitude',value:String(data.predicted_half_coefficients.shear),unit:'turns per amplitude squared'},
+  {layer:'samples',label:'Shear at amplitude 0.08, 256 steps per quarter',value:String(sample.half_detuning_coefficients.shear),unit:'turns per amplitude squared'},{layer:'extrapolation',label:'Two-point zero amplitude estimate',value:String(estimate),unit:'turns per amplitude squared'}];
+---
+<Reader title="Figure controls" description="Static figure and motion evaluation" items={[]} manifest={manifest}>
+<Figure figureId="V3" {rows} number="1" title="Shear frequency" caption="A source prediction and a saved frequency measurement." description="Two panels show the two shear coefficients.">
+  {rows.slice(0,2).map((row,i)=><SiteDiagram id={'v3-fixture-'+row.layer} width={300} height={50} title={row.label} description={row.value+' '+row.unit}><text x="8" y="20" fill="currentColor">{row.label}</text><circle cx={40+8000*Number(row.value)} cy="35" r="4" stroke="var(--series-1)" fill={i?'var(--series-1)':'var(--figure-bg)'} /></SiteDiagram>)}
+</Figure>
+<Stage id="test-stage" title="Displacement fixture" description="A point moving along a horizontal guide." initial={fixtureMotion.snapshot(0)} magnification={3} steps={fixtureMotion.steps}/>
+<div style="height:1300px"></div>
+</Reader>
+<script>
+  import { mountStage } from '../../src/components/figures/motion.ts';
+  import { fixtureMotion } from './fixture-model.ts';
+  mountStage(document.querySelector('#test-stage')!,fixtureMotion);
+</script>
+<style>svg[data-panel]{display:block;width:100%}</style>

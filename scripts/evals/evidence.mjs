@@ -56,9 +56,10 @@ export async function evaluateEvidence({root,record}) {
   assert.equal(JSON.parse(readFileSync(join(root,'dist/build.json'),'utf8')).siteCommit,context.manifest.siteCommit);
   const law = context.entries.get('R-001'), ls=law.statement;
   const lines=context.sourceText.get(ls.path).split(/\r?\n/).slice(ls.line-1);
-  const intro=context.sourceText.get(ls.path).split(/\r?\n/).slice(0,ls.line);
-  const own=intro.filter(s=>/^#{1,6} /.test(s)).at(-1).match(/^#+/)[0].length;
-  const next=lines.findIndex((s,i)=>i>0 && /^#{1,6} /.test(s) && s.match(/^#+/)[0].length<=own);
+  const headings=[...context.prepared.get(ls.path).headingDepths];
+  const own=headings.filter(([line])=>line<=ls.line).at(-1)?.[1] ?? 1;
+  const boundary=headings.find(([line,depth])=>line>ls.line && depth<=own);
+  const next=boundary ? boundary[0]-ls.line : -1;
   const hash=t=>createHash('sha256').update(t).digest('hex');
   const mixed=structuredClone(spec);
   mixed.sources[law.id]={path:ls.path,classification:'SOURCE',sha256:hash(ls.text),sectionSha256:hash((next<0?lines:lines.slice(0,next)).join('\n').trimEnd())};
@@ -106,6 +107,8 @@ export async function evaluateEvidence({root,record}) {
     '<div id="alt">'+marks('alternative')+'</div><div role="group" aria-label="Evidence by layer">'+marks('reader')+'</div></figure>';
   const insert = part => html.replace('</main>',part+'</main>');
   check(insert(panel));
+  const swapped=panel.replace('Numerical motion ·','Model geometry ·');
+  assert.throws(()=>check(insert(swapped)),/V1 motion misplaced or hidden caption evidence/);
   assert.throws(()=>check(insert(panel.replace('<figure','<div').replace('</figure>','</div>'))),/V1 must use a figure element/);
   assert.throws(()=>check(insert(panel.replace('>Derived</span>','>Possibly Derived</span>'))),/omits its evidence label/);
   assert.throws(()=>check(insert(panel.replace(' data-evidence="Illustration"',''))),/V1 has missing evidence/);

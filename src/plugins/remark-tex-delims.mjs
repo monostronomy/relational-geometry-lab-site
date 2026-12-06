@@ -16,10 +16,14 @@ export function words(node) {
 export async function prepareMarkdown(source, path) {
   const protectedRanges = [];
   const headings = new Map();
+  const headingDepths = new Map();
   const slugger = new Slugger();
   const inspect = () => tree => {
     walk(tree, node => {
-      if (node.type === 'heading') headings.set(node.position.start.line, slugger.slug(words(node)));
+      if (node.type === 'heading') {
+        headings.set(node.position.start.line, slugger.slug(words(node)));
+        headingDepths.set(node.position.start.line,node.depth);
+      }
       if (['inlineCode','code','inlineMath','math','html','definition'].includes(node.type)) {
         protectedRanges.push([node.position.start.offset,node.position.end.offset]);
       }
@@ -60,5 +64,5 @@ export async function prepareMarkdown(source, path) {
   }
   if (closer) throw new Error(path + ':' + openingLine + ': missing closing TeX delimiter ' + closer);
   offsets.push(source.length);
-  return { normalized, headings, lineCount:source.split('\n').length, original: node => source.slice(offsets[node.position.start.offset],offsets[node.position.end.offset]) };
+  return { normalized, headings, headingDepths, lineCount:source.split('\n').length, original: node => source.slice(offsets[node.position.start.offset],offsets[node.position.end.offset]) };
 }

@@ -1,0 +1,42 @@
+---
+import {position, stageWidth, stageHeight, type Snapshot} from '../../lib/stage.ts';
+interface Props { id:string; title:string; description:string; initial:Snapshot; magnification?:number; steps:number }
+const {id,title,description,initial,magnification=1,steps} = Astro.props;
+if (!Number.isFinite(magnification) || magnification < 1 || !Number.isSafeInteger(steps) || steps < 1) throw new Error(id+' invalid stage parameters');
+---
+<div class="motion-stage" id={id} data-motion-stage data-magnification={magnification} data-step="0">
+  <div class="stage-image">
+    <svg data-still viewBox={'0 0 '+stageWidth+' '+stageHeight} role="img" aria-labelledby={id+'-title'} aria-describedby={id+'-description'}>
+      <title id={id+'-title'}>{title}</title><desc id={id+'-description'}>{description} {initial.readout}</desc>
+      {initial.strokes.map(line=><polyline fill="none" stroke={'var('+line.ink+')'} stroke-width={line.width ?? 2} stroke-dasharray={line.dashed ? '5 4' : undefined} points={line.points.map(p=>position(p,magnification).join(',')).join(' ')} />)}
+      {initial.marks.map(p=><circle cx={position(p,magnification)[0]} cy={position(p,magnification)[1]} r={p.radius} stroke-width="1.5" stroke={'var('+p.ink+')'} fill={p.hollow ? 'var(--figure-bg)' : 'var('+p.ink+')'}><title>{p.name}</title></circle>)}
+    </svg>
+    <canvas hidden role="img" aria-label={title} aria-describedby={id+'-meaning '+id+'-readout'} width={stageWidth} height={stageHeight}></canvas>
+    <span class="stage-hud"><span data-gain>Displacement ×{magnification}</span></span>
+  </div>
+  <span class="visually-hidden" id={id+'-meaning'}>{description}</span>
+  <p id={id+'-readout'} data-stage-readout aria-live="polite" aria-atomic="true">{initial.readout}</p>
+  <p class="stage-print">Initial frame · Displacement ×{magnification} · {initial.readout}</p>
+  <div data-transport hidden>
+    <p hidden data-reduced>Reduced motion is on. Use the frame slider to explore.</p>
+    <div class="stage-buttons">
+      <button type="button" data-play>Play</button><button type="button" data-step-once>Step</button>
+      <button type="button" data-reset>Reset</button>
+      {magnification > 1 && <button type="button" data-scale aria-pressed="false">True scale</button>}
+    </div>
+    <label for={id+'-time'}>Frame</label>
+    <input id={id+'-time'} type="range" min="0" max={steps} step="1" value="0" data-scrub />
+  </div>
+</div>
+<style>
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .stage-image { position:relative; background:var(--figure-bg); }
+  .stage-image canvas,.stage-image svg { width:100%; aspect-ratio:2/1; display:block; }
+  .motion-stage [hidden],.stage-print {display:none}
+  .stage-hud {position:absolute;bottom:.4rem;left:.5rem;color:var(--text-primary);background:var(--figure-bg);font: .8rem/1.4 var(--font-mono,monospace);}
+  .stage-buttons {display:flex;flex-wrap:wrap;gap:.4rem}
+  .stage-buttons button,.motion-stage input {min-height:32px;min-width:32px}
+  .motion-stage input {width:70%;vertical-align:middle}
+  [data-stage-readout] {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  @media print { .motion-stage [data-still][hidden],.stage-print { display:block!important } .motion-stage canvas,.stage-hud,[data-transport],[data-stage-readout]{display:none!important} }
+</style>

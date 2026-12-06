@@ -1,0 +1,32 @@
+[
+  {
+    "family": "Array",
+    "file": "array.woff2",
+    "url": "https://cdn.fontshare.com/wf/4QBZHM3FOPYBI67YBLLWZV6ZYIUQTKEE/RXSUFPNEA6YXGQDMHMP3OODY6UWXRJBM/C6VM2RT4EU2NNT5XZWVYHR7WOIOGM4EU.woff2",
+    "sha256": "85104fe27cdf0e211c876606ae1ff885a13412f1c12b6dde2c8f570eb613b8a2"
+  },
+  {
+    "family": "Satoshi",
+    "file": "satoshi.woff2",
+    "url": "https://cdn.fontshare.com/wf/TTX2Z3BF3P6Y5BQT3IV2VNOK6FL22KUT/7QYRJOI3JIMYHGY6CH7SOIFRQLZOLNJ6/KFIAZD4RUMEZIYV6FQ3T3GP5PDBDB6JY.woff2",
+    "sha256": "50dca57f0b77918e0fb7dac998c3f5ef6b0c2a29657da97658a04f98ac532fc5"
+  },
+  {
+    "family": "Clash Display",
+    "file": "clash-display.woff2",
+    "url": "https://cdn.fontshare.com/wf/VFMK2COV3DN37JR7JQ4CAOJPZ7KWKNY7/ODD5YJNDLHZZB2MIT3DPVH4EIHAMZ34D/BSY64LPTT3OPLVKAZKL3AHKRWZ3D74AC.woff2",
+    "sha256": "6508dfc1a8e9623e4d0b520cb6dad09d34ec4af446468eb9d5dd8c1a4792a126"
+  },
+  {
+    "family": "Cabinet Grotesk",
+    "file": "cabinet-grotesk.woff2",
+    "url": "https://cdn.fontshare.com/wf/J6PPRPKWXDUIYA47IXLEQB4R4OPVYDQH/N2ZXAXWEHVMLISD2TIXJC7EF4GOY43L4/NXM4Z4TDCMYWBZ7AVI2N6DQ5VMWNENMU.woff2",
+    "sha256": "90ef3ec3532a1ba9c6809fe97bb991d90fa0466e56697ba28370209410fd7e3d"
+  },
+  {
+    "family": "General Sans",
+    "file": "general-sans.woff2",
+    "url": "https://cdn.fontshare.com/wf/MFQT7HFGCR2L5ULQTW6YXYZXXHMPKLJ3/YWQ244D6TACUX5JBKATPOW5I5MGJ3G73/7YY3ZAAE3TRV2LANYOLXNHTPHLXVWTKH.woff2",
+    "sha256": "3ec2be771caf168b077ca05af4df1dace77088e2b3a27da570036e61be58a039"
+  }
+]

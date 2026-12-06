@@ -1,0 +1,5 @@
+---
+interface Props { items: { id: string; title: string }[] }
+const { items } = Astro.props;
+---
+<nav aria-label="On this page"><ul>{items.map(item => <li><a href={'#' + item.id}>{item.title}</a></li>)}</ul></nav>
