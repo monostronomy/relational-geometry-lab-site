@@ -14,10 +14,10 @@
 .toc ul, .mobile-nav ul { list-style: none; padding: 0; margin: 0; }
 .toc a, .mobile-nav a { display: block; padding-block: .35rem; }
 .mobile-nav { display: none; }
-.prose { min-width: 0; font-size: 1.0625rem; line-height: 1.65; }
+.prose { min-width: 0; font-size: var(--fs-read); line-height: var(--lh-read); }
 .prose h1, .prose h2, .prose h3 { color: var(--text-primary); line-height: 1.25; font-weight: 600; text-wrap: balance; }
-.prose h1 { margin: 0 0 1.2rem; font-size: 2rem; }
-.prose h2 { font-size: 1.5rem; margin: 1.9rem 0 .7rem; }
+.prose h1 { margin: 0 0 1.2rem; font-size: var(--fs-read-h1); }
+.prose h2 { font-size: var(--fs-read-h2); margin: 1.9rem 0 .7rem; }
 .prose p { margin: 0 0 1em; }
 .prose :is(h1,h2,h3,section)[id] { scroll-margin-top: 80px; }
 .prose header, .reader-section { display: grid; grid-template-columns: minmax(0, min(var(--measure), var(--reading-width, var(--measure)))) 280px; gap: 2rem; }
@@ -55,3 +55,7 @@ pre { background: var(--canvas-sunken); padding: .8rem; overflow: auto; }
   .explorer-stage { min-height: 45dvh; }
   .topbar { gap: .6rem; }
 }
+
+.brand { font: 400 var(--fs-h1)/1 var(--font-display); }
+.prose .numbered-id { font-weight: 400; }
+.settings-menu { max-height: min(70vh, 32rem); overflow: auto; box-shadow: var(--shadow-1); }

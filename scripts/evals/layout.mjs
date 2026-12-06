@@ -3,10 +3,12 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { build } from 'astro';
+import { prepareFonts } from '../fonts.mjs';
 import { chromium } from '@playwright/test';
 const require = createRequire(import.meta.url);
-const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json' };
+const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json' };
 export async function evaluateLayout({ root, evidence, record }) {
+  await prepareFonts(root);
   const output = mkdtempSync(join(evidence, 'fixture-'));
   let browser;
   try {
@@ -34,6 +36,50 @@ export async function evaluateLayout({ root, evidence, record }) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('https://reader.test/fixture/reading/');
+    const fontResults = [];
+    await page.locator('.settings summary').click();
+    for (const [preset, display, ui] of [['a','Array','Khand'],['b','Clash Display','Satoshi'],['c','Cabinet Grotesk','General Sans']]) {
+      await page.selectOption('[data-pref="font"]', preset);
+      const loaded = await page.evaluate(async ([display, ui]) => {
+        const check = async (selector, family) => {
+          const actual = getComputedStyle(document.querySelector(selector)).fontFamily.split(',')[0].replaceAll('"','').trim();
+          const faces = await document.fonts.load('16px "' + family + '"');
+          return actual === family && faces.length === 1 && faces[0].status === 'loaded';
+        };
+        return await check('.brand',display) && await check('[data-toggle-theme]',ui);
+      }, [display,ui]);
+      assert.ok(loaded, 'Local UI font pair failed: ' + preset);
+      fontResults.push([display, ui]);
+    }
+    await page.selectOption('[data-pref="font"]', 'a');
+    const accentResults = [];
+    for (const theme of ['dark','light']) {
+      await page.selectOption('[data-pref="theme"]', theme);
+      for (const accent of ['indigo','orange','emerald','volt','crimson','gold','graphite']) {
+        await page.selectOption('[data-pref="accent"]', accent);
+        const colors = await page.evaluate(() => {
+          const probe = document.createElement('span');
+          document.body.append(probe);
+          const rgb = token => { probe.style.color = 'var(--' + token + ')'; return getComputedStyle(probe).color; };
+          const data = Object.fromEntries(['accent-primary','accent-text','canvas','surface','focus-ring','series-1'].map(k => [k,rgb(k)]));
+          probe.remove();
+          return data;
+        });
+        const luminance = rgb => rgb.match(/[\d.]+/g).slice(0,3).map(n => +n / 255)
+          .map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4).reduce((n,x,i) => n + x*[.2126,.7152,.0722][i],0);
+        const ratio = (a,b) => (Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+        const link = ratio(colors['accent-text'],colors.canvas);
+        const focus = Math.min(ratio(colors['focus-ring'],colors.canvas),ratio(colors['focus-ring'],colors.surface));
+        assert.ok(link >= 5 && focus >= 3, theme + ' ' + accent + ' link ' + link + ' focus ' + focus);
+        const fallback = accent === 'graphite' || (theme === 'light' && ['orange','emerald','volt','gold'].includes(accent));
+        assert.equal(colors['focus-ring'], fallback ? (theme === 'dark' ? 'rgb(145, 201, 224)' : 'rgb(31, 111, 139)') : colors['accent-primary']);
+        assert.equal(colors['series-1'], theme === 'dark' ? 'rgb(90, 153, 255)' : 'rgb(20, 72, 196)');
+        accentResults.push({theme,accent,link,focus});
+      }
+    }
+    await page.locator('[data-reset-settings]').click();
+    await page.locator('.settings summary').click();
+    record('owner-design', 'six locally loaded faces, seven accents across both themes, correct focus fallback and stable data colors', { fontResults, accentResults });
     const measures = [];
     for (const width of [375,800,801,1099,1100,1279,1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -168,7 +214,7 @@ export async function evaluateLayout({ root, evidence, record }) {
     writeFileSync(join(evidence,'measurements.json'), JSON.stringify({measures,lines,scans,contrast},null,2) + '\n');
     assert.ok(median >= 66 && median <= 75, 'Full-line median: ' + median + ' characters; samples: ' + lines);
     record('line-length', '66–75 characters on ten full visual lines in prose', { lines, median });
-    return ['SITE-004 owner design v0.4 and authorized UI font assets for visual sign-off'];
+
   } finally {
     await browser?.close();
     rmSync(output, { recursive:true, force:true });

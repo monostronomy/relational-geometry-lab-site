@@ -13,6 +13,8 @@ const { items = [] } = Astro.props;
       <div class="settings-menu">
         <label>Theme <select data-pref="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <label>Page colors <select data-pref="base"><option value="tinted">Tinted</option><option value="neutral">Neutral</option></select></label>
+        <label>Accent <select data-pref="accent">{['Indigo','Orange','Emerald','Volt','Crimson','Gold','Graphite'].map(name => <option value={name.toLowerCase()}>{name}</option>)}</select></label>
+        <label>Typefaces <select data-pref="font"><option value="a">Array / Khand</option><option value="b">Clash Display / Satoshi</option><option value="c">Cabinet Grotesk / General Sans</option></select></label>
         <label>Text size <select data-pref="size"><option value="small">Small</option><option value="normal">Standard</option><option value="large">Large</option></select></label>
         <button type="button" data-reset-settings>Reset settings</button>
       </div>

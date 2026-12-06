@@ -2,7 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readLab } from './lab.mjs';
 
+import { prepareFonts } from './fonts.mjs';
+
 const root = process.cwd();
+await prepareFonts(root);
 const { manifest, assets } = readLab(root);
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 const { build } = await import('astro');

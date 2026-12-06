@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +43,8 @@ export function evaluatePin({ root, evidence, record }) {
   try {
     git(root, '-c', 'protocol.file.allow=always', '-c', 'url.' + localLab + '.insteadOf=' + upstream,
       'clone', '--recursive', '--no-local', root, fixture);
+    // A recursive checkout receives the same locally provisioned publisher assets as the release.
+    cpSync(join(root, 'public/fonts/licensed'), join(fixture, 'public/fonts/licensed'), { recursive: true });
     const siteCommit = commit(fixture);
     assert.equal(siteCommit, commit(root));
     const labCommit = commit(lab);

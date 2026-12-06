@@ -1,5 +1,5 @@
-const defaults = { theme: 'system', base: 'tinted', size: 'normal' };
-const choices = { theme: ['system', 'dark', 'light'], base: ['tinted', 'neutral'], size: ['small', 'normal', 'large'] };
+const defaults = { theme: 'system', base: 'tinted', size: 'normal', accent: 'indigo', font: 'a' };
+const choices = { theme: ['system', 'dark', 'light'], base: ['tinted', 'neutral'], size: ['small', 'normal', 'large'], accent: ['indigo','orange','emerald','volt','crimson','gold','graphite'], font: ['a','b','c'] };
 type Preference = keyof typeof defaults;
 const prefs = { ...defaults };
 const storageKey = 'rgl-reading';
@@ -30,6 +30,8 @@ function renderSettings() {
   root.dataset.theme = activeTheme();
   root.dataset.base = prefs.base;
   root.dataset.size = prefs.size;
+  root.dataset.accent = prefs.accent;
+  root.dataset.font = prefs.font;
   sizeReadingColumn();
   document.querySelectorAll<HTMLSelectElement>('[data-pref]').forEach(select => {
     select.value = prefs[select.dataset.pref as Preference];
