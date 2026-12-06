@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import katex from 'katex';
 import remarkMath from 'remark-math';
@@ -10,12 +11,11 @@ import { readLab } from './lab.mjs';
 
 export const standing = 'proofs/CP-005-standing.md';
 const route = '/proofs/cp-005-standing/';
-const escape = value => String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const escape = value => String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;');
 const html = value => ({ type:'html', value });
 
-export async function proofContext(root = process.cwd()) {
+export async function proofContext(root = process.cwd(), manifest = readLab(root).manifest) {
   const lab = join(root,'content/lab');
-  const { manifest } = readLab(root);
   const docs = sourceDocuments(lab);
   const entries = new Map(readCatalog(lab).entries.map(entry => [entry.id,entry]));
   const files = new Set(execFileSync('git',['-C',lab,'ls-tree','-r','--name-only','-z',manifest.lab.commit], {encoding:'utf8'}).split('\0').filter(Boolean));
@@ -26,7 +26,7 @@ export async function proofContext(root = process.cwd()) {
     prepared.set(doc.path,parsed);
     headings.set(doc.path,new Set(parsed.headings.values()));
   }
-  return { manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
+  return { lab, manifest, entries, files, headings, prepared, routes:new Map([[standing,route]]),
     commitBase:manifest.lab.source.replace('/tree/','/blob/') };
 }
 
@@ -91,7 +91,9 @@ export async function renderProof(path, parsed, context) {
         else if (node.type === 'text' && allowProse) result = resolver.prose(node.value,sections.get(node),equations,line);
         else if (node.type === 'code') {
           const source = 'code-source-'+(++codeBlocks);
-          result = [html('<div class="code-block"><pre><code id="'+source+'">'+escape(node.value)+'</code></pre><button hidden type="button" data-copy="'+source+'">Copy code</button><span role="status"></span></div>')];
+          const fenced = parsed.original(node).match(/^(?: {0,3})(`{3,}|~{3,})[^\r\n]*\r?\n([\s\S]*?)^ {0,3}(?:`{3,}|~{3,})[ \t]*$/m);
+          const content = fenced?.[2] ?? node.value;
+          result = [html('<div class="code-block"><pre><code id="'+source+'">'+escape(content)+'</code></pre><button hidden type="button" data-copy="'+source+'">Copy code</button><span role="status"></span></div>')];
         } else {
           if (['link','definition','image'].includes(node.type)) node.url = resolver.authored(node.url,line);
           if (node.type === 'link' && node.children.length === 1) {
@@ -99,7 +101,16 @@ export async function renderProof(path, parsed, context) {
             if (entry) node.data = {hProperties:{dataPreview:[entry.id,entry.classification ?? 'Question',entry.firstSentence].join(' · ')}};
           }
           replace(node,allowProse && !['link','linkReference','heading','image','definition'].includes(node.type));
-          result = [node];
+          if (node.type === 'paragraph') {
+            const links = node.children;
+            let start = links.length;
+            while (start > 0 && (links[start-1].type === 'link' || (links[start-1].type === 'text' && /^\s*·\s*$/.test(links[start-1].value)))) start--;
+            if (links.slice(start).filter(child => child.type === 'link').length >= 2) {
+              const row = links.splice(start);
+              links.push({ type:'emphasis', data:{hName:'span',hProperties:{className:['link-row']}}, children:row });
+            }
+          }
+          result = node.type === 'table' ? [html('<div class="table-scroll" tabindex="0" role="region" aria-label="Data table, scrolls sideways">'),node,html('</div>')] : [node];
         }
         if (parent.type === 'root' && node.type !== 'definition') {
           const canonical = (anchors.get(line) ?? []).filter(id => id !== parsed.headings.get(line));
@@ -113,6 +124,6 @@ export async function renderProof(path, parsed, context) {
     if (anchors.size) resolver.fail([...anchors.keys()][0], 'canonical definition has no rendered block');
   };
   const processor = await createMarkdownProcessor({ syntaxHighlight:false,smartypants:false,remarkPlugins:[remarkMath,transform] });
-  const result = await processor.render(parsed.normalized);
+  const result = await processor.render(parsed.normalized, {fileURL: pathToFileURL(join(context.lab,path))});
   return { code:result.code, headings:result.metadata.headings, displays, inline, codeBlocks };
 }

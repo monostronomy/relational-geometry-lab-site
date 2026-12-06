@@ -18,7 +18,7 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
-SITE-003 adds the [standing-wave proof](/proofs/cp-005-standing/) with offline, build-time KaTeX, accessible MathML, scoped equation numbers and pinned citations. Run `node scripts/evaluate.mjs SITE-003` to replay the proof, invalid references and Chromium reading checks. Run from a recursive clone with Chrome installed. The mathematical source is the pinned research Markdown.
+SITE-003 adds the standing-wave proof at `/proofs/cp-005-standing/` with offline, build-time KaTeX, accessible MathML, scoped equation numbers and pinned citations. Run `node scripts/evaluate.mjs SITE-003` to replay the proof, invalid references and Chromium reading checks. Run from a recursive clone with Chrome installed. The browser reads all 68 expressions in R-024 with JavaScript disabled. The corpus evaluation checks 3,020 expressions across 39 documents at CP-007.
 
 SITE-002 indexes the source lines for 132 records at CP-007. The catalog preserves the lab's classification, qualified question dispositions and references in the independent reviews. Run `node scripts/evaluate.mjs SITE-002` to reproduce its inventory and mutation checks.
 

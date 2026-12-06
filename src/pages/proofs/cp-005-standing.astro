@@ -1,9 +1,10 @@
 ---
 import 'katex/dist/katex.min.css';
+import Provenance from '../../components/Provenance.astro';
 import { proofContext, renderProof, standing } from '../../../scripts/proof.mjs';
-const context = await proofContext();
+const context = await proofContext(undefined, import.meta.env.READER_MANIFEST);
 const proof = await renderProof(standing, context.prepared.get(standing), context);
-const { lab, licenses, attribution } = context.manifest;
+
 ---
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -12,20 +13,10 @@ const { lab, licenses, attribution } = context.manifest;
 <body>
 <a href="/">Relational Geometry Lab</a>
 <main id="proof" set:html={proof.code}></main>
-<footer><p><a href={context.commitBase + '/' + standing}>Original proof at this revision</a></p>
-<p>{attribution}. Research revision <a href={lab.source}>{lab.commit}</a> · <time datetime={lab.committedAt}>{lab.committedAt.slice(0,10)}</time>.</p>
-<p>Writing <a href={licenses.writing.source}>CC BY 4.0</a> · Code <a href={licenses.code.source}>MIT</a> · Released data <a href={licenses.data.source}>CC0 1.0</a> · <a href="/build.json">Build record</a></p></footer>
+<p><a href={context.commitBase + '/' + standing}>Original proof at this revision</a></p>
+<Provenance manifest={context.manifest} />
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button => {
-    button.hidden = false;
-    button.addEventListener('click', async () => {
-      const source = document.getElementById(button.dataset.copy ?? '');
-      const status = button.nextElementSibling;
-      if (!status || !source) return;
-      try { await navigator.clipboard.writeText(source.textContent ?? ''); status.textContent = 'Copied'; }
-      catch { status.textContent = 'Select the source to copy it.'; source.hidden = false; }
-    });
-  });
+  import '../../ui/references';
 </script></body></html>
 <style is:global>
   :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
@@ -39,5 +30,9 @@ const { lab, licenses, attribution } = context.manifest;
   .katex { font-size: 1.08em; }
   .display-wrap button, .code-block button { font: inherit; font-size: .8125rem; }
   :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .math-scroll .tag { font-variant-numeric: tabular-nums; }
+  .reference-preview { position: fixed; z-index: 2; padding: .75rem 1rem; max-width: min(29rem, calc(100vw - 2rem)); max-height: 40vh; overflow: auto; border: 1px solid currentColor; background: Canvas; color: CanvasText; }
+  .link-row { display: block; margin-top: .4em; font-size: .9375rem; }
+  .table-scroll { max-width: 100%; overflow-x: auto; }
   @media print { button { display: none; } }
 </style>

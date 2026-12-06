@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { chromium } from '@playwright/test';
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
+import katex from 'katex';
+import remarkMath from 'remark-math';
+import { walk } from '../../src/plugins/remark-tex-delims.mjs';
 import { build } from 'astro';
 import { prepareMarkdown } from '../../src/plugins/remark-tex-delims.mjs';
 import { proofContext, renderProof, standing } from '../proof.mjs';
@@ -26,6 +30,23 @@ export async function evaluateProof({root,evidence,record}) {
   const output = mkdtempSync(join(evidence,'render-'));
   let browser;
   try {
+    let formulaCount = 0;
+    for (const [path,parsed] of context.prepared) {
+      const validate = () => tree => {
+        walk(tree,node => {
+          if (!['math','inlineMath'].includes(node.type)) return;
+          const raw = parsed.original(node);
+          const displayMode = node.type === 'math' || raw.startsWith('$$') || raw.startsWith('\\[');
+          try { katex.renderToString(node.value,{displayMode,throwOnError:true,strict:'error',trust:false}); }
+          catch (error) { throw new Error(path+':'+node.position.start.line+': '+error.message); }
+          formulaCount++;
+        });
+        tree.children = [];
+      };
+      const processor = await createMarkdownProcessor({syntaxHighlight:false,smartypants:false,remarkPlugins:[remarkMath,validate]});
+      await processor.render(parsed.normalized);
+    }
+    record('corpus-math','all recognized formulas at the historical pin parse in strict KaTeX', {documents:context.prepared.size,formulaCount});
     const proof = await renderProof(standing,context.prepared.get(standing),context);
     assert.equal(proof.displays,5);
     assert.ok(proof.inline >= 45);
@@ -79,6 +100,7 @@ export async function evaluateProof({root,evidence,record}) {
       await page.getByRole('link',{name:/R-024/}).click();
       await page.locator('math').first().waitFor({state:'attached'});
       const math = page.locator('math');
+      const mathCount = await math.count();
       assert.equal(await math.count(),proof.inline+proof.displays);
       assert.equal(await page.locator('math annotation[encoding="application/x-tex"]').count(),await math.count());
       assert.equal(await page.locator('.katex-error, a a').count(),0);
@@ -90,11 +112,25 @@ export async function evaluateProof({root,evidence,record}) {
       assert.ok(href.includes('/blob/'+context.manifest.lab.commit+'/models/M-003.md#r-017--'));
       if (javaScriptEnabled) {
         const raw = readFileSync(join(root,'content/lab',standing),'utf8').split('$$')[1];
+        const id = page.locator('a[data-preview]').filter({hasText:'R-017'}).first();
+        await id.focus();
+        await page.getByRole('tooltip').waitFor({state:'visible'});
+        await page.keyboard.press('Escape');
+        assert.equal(await page.getByRole('tooltip').count(),0);
         await page.getByRole('button',{name:'Copy LaTeX'}).first().click();
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()),raw);
       } else {
         assert.equal(await page.getByRole('button',{name:'Copy LaTeX'}).count(),0);
       }
+      // Fulfill only the authored source navigation with a local stand-in.
+      // A math asset or script fetching a remote URL is still a test failure.
+      const sourceTarget = new URL(href);
+      await page.route(sourceTarget.origin+sourceTarget.pathname, route => route.fulfill({contentType:'text/html',body:'<title>Pinned research source</title>'}));
+      await page.locator('a').filter({hasText:'R-017'}).first().focus();
+      await page.keyboard.press('Enter');
+      assert.equal(page.url(),href);
+      await page.goBack();
+      assert.ok(new URL(page.url()).pathname.endsWith('/proofs/cp-005-standing/'));
       await page.goto('https://reader.test/sample.html');
       await page.getByRole('link',{name:'First equation'}).click();
       assert.equal(new URL(page.url()).hash,'#eq-first-1');
@@ -105,7 +141,7 @@ export async function evaluateProof({root,evidence,record}) {
       assert.ok((await page.locator('pre code').first().textContent()).includes('A $1$ and \\(x\\).'));
       assert.deepEqual(external,[]);
       record(javaScriptEnabled?'browser':'no-javascript','375 px proof, keyboard scroll, working anchors and Back with zero external requests',
-        {mathElements:await math.count(),viewport:375,external,javaScriptEnabled});
+        {mathElements:mathCount,viewport:375,external,javaScriptEnabled});
       await ctx.close();
     }
   } finally { await browser?.close(); rmSync(output,{recursive:true,force:true}); }
