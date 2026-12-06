@@ -26,6 +26,7 @@ async function fixture(text, context) {
 }
 
 export async function evaluateProof({root,evidence,record}) {
+  process.env.ASTRO_TELEMETRY_DISABLED='1';
   const context = await proofContext(root);
   const output = mkdtempSync(join(evidence,'render-'));
   let browser;
@@ -54,6 +55,10 @@ export async function evaluateProof({root,evidence,record}) {
     const proof = await renderProof(standing,context.prepared.get(standing),context);
     assert.equal(proof.displays,5);
     if (context.manifest.lab.commit.startsWith('cf3bbe712f78')) assert.equal(proof.inline,63);
+    const through = await fixture('# Links\n\nR-017 and Q-016.\n\n[Line](../models/M-003.md?plain=1#L44)',context);
+    assert.ok(through.code.includes('/models/M-003.md#r-017--a-field-that-moves-the-sites-in-time'));
+    assert.ok(through.code.includes('/relational_geometry_research_ledger.md?plain=1#L'));
+    assert.ok(through.code.includes('/models/M-003.md?plain=1#L44'));
     const sample = await fixture(source,context);
     assert.deepEqual(sample.headings.map(h => h.slug),['actions--phases','first','second','first-1']);
     assert.deepEqual([sample.inline,sample.displays,sample.codeBlocks],[1,2,1]);
@@ -73,6 +78,7 @@ export async function evaluateProof({root,evidence,record}) {
     record('source-fixtures','real standing proof, CP-003 tags, README alternate delimiters and duplicate GitHub heading slugs',
       { standingDisplays:proof.displays,standingInline:proof.inline,cp003Displays:cp3.displays,readmeInline:alternate.inline });
     for (const [name,markdown,message] of [
+      ['bad line','# Link\n\n[Line](../models/M-003.md?plain=1#L99999)',/fixture\.md:3: missing lab source line/],
       ['bad formula','# T\n\n$\\notAnActualSymbol$', /fixture\.md:3:.*KaTeX/],
       ['duplicate tag','# T\n\n$$a\\tag{1}$$\n\n$$b\\tag{1}$$', /fixture\.md:5: duplicate equation/],
       ['ambiguous equation',source+'\n\nUse equation (1).',/fixture\.md:\d+: ambiguous equation/],

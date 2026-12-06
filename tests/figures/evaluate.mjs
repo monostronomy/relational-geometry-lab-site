@@ -25,6 +25,9 @@ export async function evaluateFigures({root,evidence,record}) {
   assert.throws(()=>dataFor('undeclared'),/V3 undeclared has no released dataset/);
   const raw=JSON.parse(readFileSync(join(root,'content/lab/data/EXP-003.json'),'utf8'));
   const values=[raw.predicted_half_coefficients.shear,raw.measurements.find(row=>row.steps_per_quarter===256 && row.amplitude===.08).half_detuning_coefficients.shear];
+  const fine=raw.measurements.filter(r=>r.steps_per_quarter===256).sort((a,b)=>a.amplitude-b.amplitude);
+  values.push((4*fine[0].half_detuning_coefficients.shear-fine[1].half_detuning_coefficients.shear)/3);
+  assert.throws(()=>validateRows({...frame,layers:frame.layers.slice(1)},{},[]),/layer list differs/);
   record('source-and-alternatives','numeric values from original rows; dropping the equivalent or source fails',{values});
   const dir=mkdtempSync(join(evidence,'frames-'));
   let browser;
@@ -51,6 +54,7 @@ export async function evaluateFigures({root,evidence,record}) {
       const {context,page}=await make({deviceScaleFactor:density,viewport:{width:800,height:800},colorScheme:'dark'});
       const stage=page.locator('#test-stage'), canvas=stage.locator('canvas');
       const control=label=>stage.getByRole('button',{name:label,exact:true});
+      assert.equal(await stage.getByRole('img',{name:'Displacement fixture'}).count(),1);
       const step=async()=>Number(await stage.getAttribute('data-step'));
       await stage.scrollIntoViewIfNeeded();await canvas.waitFor({state:'visible'});
       await page.waitForTimeout(2050);assert.equal(await step(),0);
@@ -87,9 +91,16 @@ export async function evaluateFigures({root,evidence,record}) {
       await figure.locator('summary').click();
       assert.deepEqual(await figure.locator('tr[data-point] td:nth-child(3)').allTextContents(),values.map(String));
       const geometry=()=>figure.locator('[data-panel] circle').evaluateAll(points=>points.map(p=>[p.getAttribute('cx'),p.getAttribute('stroke')]));
+      const color=()=>figure.locator('[data-panel] circle').first().evaluate(p=>getComputedStyle(p).stroke);
+      assert.equal(await color(),'rgb(90, 153, 255)');
       const original=await geometry();
       await page.locator('[data-toggle-theme]').click();
-      assert.deepEqual(await geometry(),original);assert.equal(await step(),20);
+      assert.deepEqual(await geometry(),original);
+      assert.equal(await color(),'rgb(20, 72, 196)');
+      await page.waitForFunction(()=>{const c=document.querySelector('#test-stage canvas'),rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        for(let i=0;i<rgba.length;i+=4) if(rgba[i]===20 && rgba[i+1]===72 && rgba[i+2]===196) return true;
+        return false;
+      });assert.equal(await step(),20);
       assert.equal(await nav.inputValue(),'1');
       const result=await figure.ariaSnapshot();
       assert.ok(result.includes('Half-return prediction') && result.includes('Measured'));
@@ -97,7 +108,8 @@ export async function evaluateFigures({root,evidence,record}) {
       await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
       const scan=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:r.violations.map(v=>v.id),incomplete:r.incomplete.map(v=>v.id)};});
       assert.deepEqual(scan.violations,[]);
-      await page.emulateMedia({media:'print'});assert.equal(await stage.locator('[data-still]').isVisible(),true);assert.equal(await canvas.isVisible(),false);
+      await figure.locator('summary').click();
+      await page.emulateMedia({media:'print'});assert.ok(await figure.locator('tr[data-point]').first().isVisible());assert.equal(await stage.locator('[data-still]').isVisible(),true);assert.equal(await canvas.isVisible(),false);
       record('stage-dpr-'+density,'stationary load, pause, off-screen stop, keyboard steps, calibrated displacement, same data and print',{ratio,stopped,offscreen,magnified,actual,values,scan});
       await context.close();
     }

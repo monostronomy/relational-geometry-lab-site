@@ -19,7 +19,7 @@ export function claimView(entry: Entry, entries: Map<string, Entry>) {
   return {
     id:entry.id, badge:badge?.[1] ?? (open ? 'Open' : null), glyph:badge?.[0] ?? (open ? '□' : ''),
     open, result:entry.classification === 'DERIVED' && !open,
-    partialAnswers:explicit.filter(id => { const question = entries.get(id); return question && isOpen(question); }),
+    partialAnswers:entry.classification !== 'DERIVED' ? [] : explicit.filter(id => { const question = entries.get(id); return question && isOpen(question); }),
     reviewPaths:[...new Set(entry.reviewReferences.map(ref => ref.path))], formal:entry.formalVerification,
   };
 }

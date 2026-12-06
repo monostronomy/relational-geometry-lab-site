@@ -1,3 +1,4 @@
+import definitions from '../content/figures.json' with {type:'json'};
 import { readLab } from '../../scripts/lab.mjs';
 import { evidenceIndex } from '../../scripts/evidence.mjs';
 import { proofContext } from '../../scripts/proof.mjs';
@@ -24,6 +25,8 @@ export async function labData(id: string, root='.') {
 
 export interface Row {layer:string; label:string; value:string; unit:string}
 export function validateRows(frame:FrameEvidence,layerNames:Record<string,string>,rows:Row[]) {
+  const canonical=definitions.figures.find(f=>f.id===frame.id);
+  if (!canonical || canonical.layers.length!==frame.layers.length || !canonical.layers.every((l,i)=>l.id===frame.layers[i]?.id && l.evidence===frame.layers[i]?.evidence)) throw new Error(frame.id+' layer list differs from the evidence manifest');
   for (const layer of frame.layers) {
     if (!layerNames[layer.id]?.trim() || !rows.some(row=>row.layer === layer.id)) throw new Error(frame.id+' missing text equivalent for '+layer.id);
   }
