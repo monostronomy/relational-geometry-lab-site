@@ -57,9 +57,9 @@ jobs:
             artifacts/SITE-007/*.json
             artifacts/SITE-008/*.png
             artifacts/SITE-008/*.json
-            artifacts/SITE-009/*.png
-            artifacts/SITE-009/*.json
-            artifacts/SITE-009/*.txt
+            artifacts/SITE-009-local/*.png
+            artifacts/SITE-009-local/*.json
+            artifacts/SITE-009-local/*.txt
             artifacts/SITE-006/*.txt
             artifacts/SITE-006/*.png
             artifacts/SITE-004/*.json

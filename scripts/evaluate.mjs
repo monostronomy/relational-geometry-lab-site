@@ -24,7 +24,7 @@ if (!slice && !localOnly && (args.length !== 1 || !suites.has(args[0]))) {
   process.exit(2);
 }
 const name = slice ? 'slice-' + slice : args[0];
-const evidence = join(root, 'artifacts', name);
+const evidence = join(root, 'artifacts', localOnly ? name+'-local' : name);
 mkdirSync(evidence, { recursive: true });
 const tickets = slice ? Array.from({ length: lastTicket[slice - 1] }, (_, i) => ticket(i + 1)) : [name];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -35,6 +35,8 @@ const report = {
   node: process.version,
   pnpm: execFileSync('pnpm', ['--version'], { encoding: 'utf8' }).trim(),
   git: git('--version'),
+  scope: localOnly ? 'local browser and static output' : slice ? 'slice acceptance' : 'ticket',
+  ...(localOnly ? {deferred:['Hosted Cloudflare responses','Human accessibility and preview decision']} : {}),
   cases: [], pending: [], status: 'pass',
 };
 try {

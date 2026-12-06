@@ -54,6 +54,10 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
       if(!files.includes(file)){errors.push(path);return route.fulfill({status:404,body:''});}
       return route.fulfill({body:readFileSync(join(dist,file)),contentType:types[extname(file)],headers:rules.headers(path)});
     });
+    ctx.on('request',request=>{
+      const url=new URL(request.url());
+      if(url.origin!==origin || request.method()!=='GET')errors.push('Unexpected browser request '+request.method()+' '+url.origin+url.pathname);
+    });
     const responses=[];
     ctx.on('response',response=>{
       const path=new URL(response.url()).pathname,initiator=action;
@@ -156,18 +160,25 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   for(const item of manifest.datasets)assert.equal(hash(readFileSync(join(dist,item.path))),item.sha256);
   for(const enabled of [true,false]){
     const summary=await crawl({dist,files,evidence,origin:fixtureOrigin,enabled});
-    record(enabled?'three-page-reader':'without-javascript','Original research, both figures, exact pin, first-party GET requests and permanent redirect',summary);
+    record(enabled?'three-page-reader':'without-javascript','Original research, both figures, exact pin, first-party GET requests and declared redirect destination',summary);
   }
   if(localOnly)return;
   if(!process.env.RGL_PREVIEW_URL)return ['commit-specific Cloudflare Pages deployment','mono preview, accessibility and Pages settings review'];
   const origin=previewOrigin(process.env.RGL_PREVIEW_URL);
-  const expected=['build.json','evidence.json',...manifest.datasets.map(d=>d.path),...files.filter(f=>f.startsWith('_astro/') && /\.(js|css|woff2)$/.test(f))];
+  const expected=['build.json','evidence.json',...manifest.datasets.map(d=>d.path)];
+  for(const file of files){
+    const page=file==='index.html' || file.endsWith('/index.html');
+    const font=file.startsWith('fonts/') && /\.(ttf|woff2)$/.test(file);
+    const asset=file.startsWith('_astro/') && /\.(js|css|woff2)$/.test(file);
+    if(page || font || asset)expected.push(file);
+  }
   for(const file of expected){
-    const response=await fetch(origin+'/'+file,{redirect:'error',signal:AbortSignal.timeout(15000)});
-    assert.equal(response.status,200,file);assertPolicy(response.headers,'/'+file);
+    const path='/'+(file.endsWith('index.html') ? file.slice(0,-'index.html'.length) : file);
+    const response=await fetch(origin+path,{redirect:'error',signal:AbortSignal.timeout(15000)});
+    assert.equal(response.status,200,file);assertPolicy(response.headers,path);
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),hash(readFileSync(join(dist,file))),file);
   }
-  const redirect=await fetch(origin+redirectPath,{redirect:'manual'});assert.equal(redirect.status,301);
+  const redirect=await fetch(origin+redirectPath,{redirect:'manual',signal:AbortSignal.timeout(15000)});assert.equal(redirect.status,301);
   assert.equal(new URL(redirect.headers.get('location'),origin).href,origin+routes[1]);
   for(const enabled of [true,false])record(enabled?'hosted-preview':'hosted-no-script','Genuine Pages response headers, first-party assets and anchored navigation',await crawl({dist,files,evidence,origin,enabled,hosted:true}));
   if(!process.env.RGL_REVIEW_COMMENT)return ['mono preview, accessibility and Pages settings review'];

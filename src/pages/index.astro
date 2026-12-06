@@ -18,7 +18,7 @@ const questions=prompts.map(([id,title,summary])=>{
   const status=entry?.disposition;
   if((status?.currentStatus ?? status?.status)!=='open') throw new Error(id+' is no longer open at this pin; revisit the introduction');
   const source=status!.currentSource ?? status!.source;
-  return {id,title,summary,href:manifest.lab.source.replace('/tree/','/blob/')+'/'+source.path+'?plain=1#L'+source.line};
+  return {id,title,summary,href:manifest.lab.source.replace('/tree/','/blob/')'/'+source.path.split('/').map(encodeURIComponent).join('/')+'?plain=1#L'+source.line};
 });
 const items=[{id:'research',title:'Standing wave'},{id:'questions',title:'Open questions'},{id:'experiments',title:'Recorded experiments'}];
 ---
