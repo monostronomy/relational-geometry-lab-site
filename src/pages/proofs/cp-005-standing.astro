@@ -1,0 +1,43 @@
+---
+import 'katex/dist/katex.min.css';
+import { proofContext, renderProof, standing } from '../../../scripts/proof.mjs';
+const context = await proofContext();
+const proof = await renderProof(standing, context.prepared.get(standing), context);
+const { lab, licenses, attribution } = context.manifest;
+---
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>A standing wave with periodic geometry · Relational Geometry Lab</title>
+<meta name="description" content="Read the construction of an exact periodic standing wave in the four-site model."/></head>
+<body>
+<a href="/">Relational Geometry Lab</a>
+<main id="proof" set:html={proof.code}></main>
+<footer><p><a href={context.commitBase + '/' + standing}>Original proof at this revision</a></p>
+<p>{attribution}. Research revision <a href={lab.source}>{lab.commit}</a> · <time datetime={lab.committedAt}>{lab.committedAt.slice(0,10)}</time>.</p>
+<p>Writing <a href={licenses.writing.source}>CC BY 4.0</a> · Code <a href={licenses.code.source}>MIT</a> · Released data <a href={licenses.data.source}>CC0 1.0</a> · <a href="/build.json">Build record</a></p></footer>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach(button => {
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const source = document.getElementById(button.dataset.copy ?? '');
+      const status = button.nextElementSibling;
+      if (!status || !source) return;
+      try { await navigator.clipboard.writeText(source.textContent ?? ''); status.textContent = 'Copied'; }
+      catch { status.textContent = 'Select the source to copy it.'; source.hidden = false; }
+    });
+  });
+</script></body></html>
+<style is:global>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: auto; max-width: 64ch; padding: 1.5rem 1rem; line-height: 1.65; }
+  main { font-size: 1.0625rem; }
+  h1, h2 { line-height: 1.25; }
+  footer { margin-top: 3rem; border-top: 1px solid; font-size: .875rem; overflow-wrap: anywhere; }
+  .display-wrap { display: block; margin: 1.25em 0; }
+  .math-scroll, pre { display: block; max-width: 100%; overflow-x: auto; }
+  .math-scroll .katex-display { width: max-content; min-width: 100%; margin: .3em 0; }
+  .katex { font-size: 1.08em; }
+  .display-wrap button, .code-block button { font: inherit; font-size: .8125rem; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  @media print { button { display: none; } }
+</style>

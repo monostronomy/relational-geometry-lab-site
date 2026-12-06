@@ -17,6 +17,8 @@ const { lab, licenses } = manifest;
       <h1>Relational Geometry Lab</h1>
       <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
       <a href={lab.source}>Read the research at this revision</a>
+      <h2>Standing wave</h2>
+      <p><a href="/proofs/cp-005-standing/">R-024 · A standing wave with periodic geometry</a></p>
       <h2>Recorded experiments</h2>
       <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
     </main>

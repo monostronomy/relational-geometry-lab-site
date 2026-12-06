@@ -11,7 +11,12 @@
     "build": "node scripts/build.mjs"
   },
   "devDependencies": {
+    "@astrojs/markdown-remark": "7.3.10",
+    "@playwright/test": "1.65.1",
     "astro": "7.4.13",
+    "github-slugger": "2.0.0",
+    "katex": "0.19.1",
+    "remark-math": "6.0.0",
     "typescript": "7.0.2"
   }
 }

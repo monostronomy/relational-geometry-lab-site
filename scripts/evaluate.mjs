@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { evaluatePin } from './evals/pin.mjs';
 import { evaluateCatalog } from './evals/catalog.mjs';
 
+import { evaluateProof } from './evals/proof.mjs';
+
 const root = process.cwd();
 const args = process.argv.slice(2);
 const ticket = n => 'SITE-' + String(n).padStart(3, '0');
 const lastTicket = [9, 13, 17, 23];
-const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog]]);
+const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog], ['SITE-003', evaluateProof]]);
 const slice = args[0] === '--slice' && args.length === 2 && /^[1-4]$/.test(args[1]) ? Number(args[1]) : 0;
 if (!slice && (args.length !== 1 || !suites.has(args[0]))) {
   console.error('Expected an implemented ticket (' + [...suites.keys()].join(', ') + ') or --slice 1 through 4');
