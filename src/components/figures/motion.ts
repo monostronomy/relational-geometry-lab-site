@@ -68,7 +68,8 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
   new IntersectionObserver(([entry])=>{visible=Boolean(entry?.isIntersecting);if (!visible) pause();}).observe(host);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) pause();});
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-base','data-accent']});
-  new ResizeObserver(draw).observe(canvas,{box:'device-pixel-content-box'});
+  const resize=new ResizeObserver(draw);
+  try {resize.observe(canvas,{box:'device-pixel-content-box'});} catch {resize.observe(canvas);}
   canvas.hidden=false;still.setAttribute('hidden','');controls.hidden=false;draw();
   return { update(next:Motion) {pause();model=next;step=0;scrub.max=String(next.steps);draw();},
     seek(index:number,magnification=gain) {pause();step=Math.max(0,Math.min(model.steps,Math.round(index)));gain=magnification===1?1:nominal;draw();} };
