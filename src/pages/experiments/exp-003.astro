@@ -1,0 +1,13 @@
+---
+import Reader from '../../layouts/Reader.astro';
+import ReadingSection from '../../components/ReadingSection.astro';
+import Panels from '../../figures/exp003/Panels.astro';
+import {readLab} from '../../../scripts/lab.mjs';
+const manifest=import.meta.env.READER_MANIFEST ?? readLab().manifest;
+---
+<Reader {manifest} title="Standing-wave frequency shifts" claimId="EXP-003" description="Compare recorded frequency shifts with the small-amplitude predictions." items={[{id:'measurements',title:'Measurements'}]}>
+  <ReadingSection id="measurements" title="Measurements">
+    <p>The experiment follows the same standing wave at four amplitudes and two integration resolutions. After a half period, an internal sign reversal returns the field to its original orientation.</p>
+    <Panels />
+  </ReadingSection>
+</Reader>

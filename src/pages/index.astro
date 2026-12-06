@@ -16,6 +16,7 @@ const items = [{ id: 'research', title: 'Research' }, { id: 'experiments', title
     <p><a href={manifest.lab.source}>Read the research at this revision</a></p>
   </ReadingSection>
   <ReadingSection id="experiments" title="Recorded experiments">
+    <p><a href="/experiments/exp-003/">EXP-003 · Compare five frequency shifts</a></p>
     <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
   </ReadingSection>
 </Reader>

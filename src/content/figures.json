@@ -99,7 +99,8 @@
           "dataset": "EXP-003",
           "keys": [
             "predicted_half_coefficients.*",
-            "half_phase_limits.*"
+            "half_phase_limits.*",
+            "predicted_coefficient"
           ]
         },
         {
@@ -113,7 +114,10 @@
           "keys": [
             "measurements.*.amplitude",
             "measurements.*.steps_per_quarter",
-            "measurements.*.half_detuning_coefficients.*"
+            "measurements.*.half_detuning_coefficients.*",
+            "measurements.*.half_phase_turns.*",
+            "measurements.*.shear_phase_turns",
+            "measurements.*.detuning_coefficient"
           ]
         },
         {

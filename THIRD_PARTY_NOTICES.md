@@ -15,3 +15,7 @@ The color, type, spacing and focus tokens implement mono's Technical Precision f
 ## Mathematical typography
 
 KaTeX renders the original research formulas during the build. The site serves its CSS and original fonts. The software and stylesheet use the MIT license. The embedded font notices name Design Science and Khan Academy, reserve each KaTeX font name and specify the SIL Open Font License 1.1. [KaTeX software notice](public/licenses/KaTeX.txt) · [Font notices and license](public/licenses/KaTeX-fonts.txt)
+
+## Static charts
+
+Observable Plot (ISC) generates SVG and LinkeDOM (ISC) supplies its build-time document. Their original software notices are included with the packages. [Observable Plot](https://github.com/observablehq/plot/blob/main/LICENSE) · [LinkeDOM](https://github.com/WebReflection/linkedom/blob/main/LICENSE)
