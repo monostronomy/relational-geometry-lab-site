@@ -8,7 +8,7 @@ if (process.versions.node !== nodePin) throw new Error('Expected Node ' + nodePi
 const { manifest, assets } = readLab(root);
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 const { build } = await import('astro');
-await build({ root });
+await build({ root, vite: { define: { 'import.meta.env.READER_MANIFEST': JSON.stringify(manifest) } } });
 
 const output = join(root, 'dist');
 await mkdir(join(output, 'data'), { recursive: true });

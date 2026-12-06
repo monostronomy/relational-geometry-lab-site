@@ -55,7 +55,8 @@ export function readLab(root = process.cwd()) {
   const datasets = datasetIds.map(id => {
     const path = 'data/' + id + '.json';
     // Git blobs supply the original bytes independent of line-ending filters.
-    const bytes = execFileSync('git', ['-C', directory, 'cat-file', 'blob', actual + ':' + path]);
+    const size = Number(git(directory, 'cat-file', '-s', actual + ':' + path));
+    const bytes = execFileSync('git', ['-C', directory, 'cat-file', 'blob', actual + ':' + path], { maxBuffer: size + 1 });
     const license = JSON.parse(bytes).dataset_license;
     if (license !== 'CC0-1.0') throw new Error(path + ': expected an explicit CC0-1.0 release');
     assets.set(path, bytes);

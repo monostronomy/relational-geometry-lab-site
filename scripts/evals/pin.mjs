@@ -90,6 +90,8 @@ export function evaluatePin({ root, evidence, record }) {
     assert.match(html, /<main\b/);
     assert.match(html, /<h1\b[^>]*>Relational Geometry Lab<\/h1>/);
     for (const key of ['writing', 'code', 'data']) assert.ok(html.includes(manifest.licenses[key].source));
+    for (const key of ['scope','notices']) assert.ok(html.includes(manifest.licenses[key]));
+    assert.notEqual(digest(readFileSync(divergingPath)), manifest.datasets[0].sha256);
     assert.deepEqual(manifest.datasets.map(d => d.id), ['EXP-002', 'EXP-003']);
     for (const data of manifest.datasets) {
       const expectedPath = 'data/' + data.id + '.json';
@@ -151,12 +153,35 @@ export function evaluatePin({ root, evidence, record }) {
     writeFileSync(join(lab, '.git'), gitPointer);
     rmSync(join(lab, 'untracked-fixture.md'));
     const cff = join(lab, 'CITATION.cff');
-    writeFileSync(cff, readFileSync(cff,'utf8').replace('Relational Geometry Lab contributors','Future research contributors'));
+    const sourceCff = readFileSync(cff, 'utf8');
+    const rejectChange = (name, path, contents, diagnostic) => {
+      const file = join(lab, path);
+      const original = readFileSync(file);
+      writeFileSync(file, contents);
+      git(lab,'add',path); emptyCommit(lab); git(fixture,'add','content/lab'); emptyCommit(fixture);
+      negative(name, diagnostic);
+      writeFileSync(file,original);
+      git(lab,'add',path); emptyCommit(lab); git(fixture,'add','content/lab'); emptyCommit(fixture);
+    };
+    const scope = readFileSync(join(lab,'LICENSE'),'utf8');
+    rejectChange('wrong-scope','LICENSE',scope.replace('covers original software','formerly covered original software'),'LICENSE: expected active grant for LICENSES/MIT.txt');
+    const data = JSON.parse(readFileSync(join(lab,'data/EXP-003.json'),'utf8'));
+    rejectChange('unreleased-data','data/EXP-003.json',JSON.stringify({...data,dataset_license:'unspecified'}),'data/EXP-003.json: expected an explicit CC0-1.0 release');
+    rejectChange('missing-authors','CITATION.cff','authors: []','CITATION.cff: missing authors');
+    rejectChange('nameless-author','CITATION.cff','authors: [{}]','CITATION.cff: author needs a name');
+    rejectChange('multiple-citations','CITATION.cff',sourceCff+'\n---\nauthors: []\n','CITATION.cff: expected a single citation document');
+    const modules = join(fixture,'.gitmodules');
+    const config = readFileSync(modules,'utf8');
+    writeFileSync(modules, config.replace(upstream,'https://example.invalid/other.git'));
+    git(fixture,'add','.gitmodules'); emptyCommit(fixture);
+    negative('wrong-upstream','content/lab: unexpected canonical submodule URL');
+    writeFileSync(modules,config); git(fixture,'add','.gitmodules'); emptyCommit(fixture);
+    writeFileSync(cff, 'authors:\n  - given-names: Vincent\n    name-particle: van\n    family-names: Gogh\n  - alias: Research group\n');
     git(lab, 'add', 'CITATION.cff');
     emptyCommit(lab); git(fixture, 'add', 'content/lab'); emptyCommit(fixture);
     build();
-    assert.equal(snapshot().attribution, 'Future research contributors');
-    assert.ok(readFileSync(join(dist,'index.html'),'utf8').includes('Future research contributors'));
+    assert.equal(snapshot().attribution, 'Vincent van Gogh, Research group');
+    assert.ok(readFileSync(join(dist,'index.html'),'utf8').includes('Vincent van Gogh, Research group'));
     record('rights', 'a new lab pin changes the attribution in both manifest and footer', { attribution:snapshot().attribution });
     rmSync(dist, { recursive:true });
     git(lab,'mv','LICENSES/MIT.txt','LICENSES/renamed-fixture.txt');
