@@ -49,8 +49,9 @@ export function evidenceIndex(context, spec = definitions, assets = readLab(cont
     if (!Array.isArray(figure.layers) || !figure.layers.length) fail('missing layers');
     const layerIds = new Set();
     const layers = figure.layers.map(layer => {
-      fields(layer,['id','evidence','origin','sources','dataset','keys'],figure.id+' layer');
+      fields(layer,['id','name','evidence','origin','sources','dataset','keys'],figure.id+' layer');
       if ('keys' in layer && (!Array.isArray(layer.keys) || !layer.keys.length || !layer.dataset || layer.keys.some(k=>typeof k !== 'string' || !k.length))) fail(layer.id+' invalid dataset keys');
+      if (typeof layer.name !== 'string' || !layer.name.trim()) fail(layer.id+' missing layer name');
       if (!layer.id || layerIds.has(layer.id)) fail('missing or duplicate layer '+layer.id);
       layerIds.add(layer.id);
       const rule = originRules[layer.origin];
@@ -65,9 +66,12 @@ export function evidenceIndex(context, spec = definitions, assets = readLab(cont
         const diagnostic = id+' at '+path+':'+line;
         if (path !== expected.path || entry.classification !== expected.classification) fail(diagnostic+' changed source or classification');
         if (createHash('sha256').update(text).digest('hex') !== expected.sha256) fail(diagnostic+' statement changed');
-        const lines = context.sourceText.get(path).split(/\r?\n/).slice(line-1);
-        const end = lines.findIndex((value,i)=>i>0 && value.startsWith('#'));
-        const span = (end < 0 ? lines : lines.slice(0,end)).join('\n').trimEnd();
+        const lines=context.sourceText.get(path).split(/\r?\n/);
+        const headings=[...context.prepared.get(path).headings.keys()];
+        const depthAt=n=>lines[n-1].match(/^#{1,6}/)?.[0].length ?? 1;
+        const parent=headings.filter(n=>n<=line).at(-1);
+        const end=headings.find(n=>n>line && depthAt(n)<=(parent ? depthAt(parent) : 1));
+        const span=lines.slice(line-1,end ? end-1 : lines.length).join('\n').trimEnd();
         if (createHash('sha256').update(span).digest('hex') !== expected.sectionSha256) fail(diagnostic+' supporting source section changed');
         return {id,path,line,classification:entry.classification,sha256:expected.sha256,sectionSha256:expected.sectionSha256,license:manifest.licenses.writing.id};
       });

@@ -5,7 +5,7 @@ import Stage from '../../components/figures/Stage.astro';
 import {labData} from '../../lib/labData.ts';
 import {trajectory,stageMotion,displayedSteps,magnification,scopeText,seedText,type Shot} from './model.ts';
 import {timeTraces} from './traces.mjs';
-const {frame,manifest,commitBase,dataFor}=await labData('V1');
+const {dataFor}=await labData('V1');
 const released=dataFor('initial-data') as {measurements:Shot[]};
 const shots=released.measurements.map(({amplitude,steps_per_quarter,initial_radius,period})=>({amplitude,steps_per_quarter,initial_radius,period}));
 const orbit=trajectory(.08,shots),motion=stageMotion(orbit);
@@ -19,10 +19,10 @@ const rows=[
     {layer:'initial-data',label:'Period · A = '+s.amplitude+', '+s.steps_per_quarter+' steps per quarter',value:String(s.period),unit:'model time'}])
 ];
 ---
-<Figure {frame} {commitBase} commit={manifest.lab.commit} number="1" title="A triangle with a breathing radius"
+<Figure figureId="V1" number="1" title="A triangle with a breathing radius"
   caption="The equilateral triangle changes size twice per field cycle. The vertical strokes show signed internal fields. The gray spokes connect each site to the center."
   description="Three outer points form an equilateral triangle. A fourth point sits at the center. Solid traces show the small-amplitude expansion and dots show the numerical integration."
-  layerNames={{assumption:'Model geometry',motion:'Numerical motion',expansion:'Small-amplitude expansion','initial-data':'Saved shooting data'}} {rows}>
+  {rows}>
   <div class="wave" data-wave data-shots={JSON.stringify(shots)}>
     <Stage id="standing-stage" title="Standing wave on four sites" description="Amber points mark the outer sites. The blue point is the center." steps={displayedSteps} initial={motion.snapshot(0)} magnification={magnification} />
     <div data-wave-params hidden>
@@ -86,6 +86,7 @@ const rows=[
   #wave-amplitude {background:repeating-linear-gradient(135deg,transparent,transparent 5px,var(--border-strong) 5px,var(--border-strong) 6px)}
   .wave-trace{display:block;width:100%;height:auto;color:var(--text-primary)}
   .wave-trace text{white-space:pre}
+  @media(max-width:600px){.wave-trace text{font-size:18px}}
   .trace-print,.print-settings{display:none}
   @media print { .trace-live,[data-wave-params],.wave [data-method],.wave [data-seed],.wave [data-swing],.wave #wave-scope {display:none} .trace-print,.print-settings{display:block} }
 </style>

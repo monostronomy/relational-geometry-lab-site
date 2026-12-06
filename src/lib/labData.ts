@@ -4,7 +4,7 @@ import { evidenceIndex } from '../../scripts/evidence.mjs';
 import { proofContext } from '../../scripts/proof.mjs';
 
 export type Source = { id:string; path:string; line:number };
-export type Layer = { id:string; evidence:string; sources:Source[]; data:null | { path:string; keys:string[]; sha256:string; license:string } };
+export type Layer = { id:string; name:string; evidence:string; sources:Source[]; data:null | { path:string; keys:string[]; sha256:string; license:string } };
 export type FrameEvidence = { id:string; evidence:string; routes:string[]; layers:Layer[] };
 
 export async function labData(id: string, root='.') {
@@ -26,7 +26,7 @@ export async function labData(id: string, root='.') {
 export interface Row {layer:string; label:string; value:string; unit:string}
 export function validateRows(frame:FrameEvidence,layerNames:Record<string,string>,rows:Row[]) {
   const canonical=definitions.figures.find(f=>f.id===frame.id);
-  if (!canonical || canonical.layers.length!==frame.layers.length || !canonical.layers.every((l,i)=>l.id===frame.layers[i]?.id && l.evidence===frame.layers[i]?.evidence)) throw new Error(frame.id+' layer list differs from the evidence manifest');
+  if (!canonical || canonical.evidence!==frame.evidence || canonical.layers.length!==frame.layers.length || !canonical.layers.every((l,i)=>l.id===frame.layers[i]?.id && l.evidence===frame.layers[i]?.evidence && l.sources.join()===frame.layers[i]?.sources.map(s=>s.id).join())) throw new Error(frame.id+' layer list differs from the evidence manifest');
   for (const layer of frame.layers) {
     if (!layerNames[layer.id]?.trim() || !rows.some(row=>row.layer === layer.id)) throw new Error(frame.id+' missing text equivalent for '+layer.id);
   }

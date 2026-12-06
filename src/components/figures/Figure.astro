@@ -1,10 +1,13 @@
 ---
-import {validateRows,type Row,type FrameEvidence} from '../../lib/labData.ts';
+import {labData,validateRows,type Row} from '../../lib/labData.ts';
 interface Props {
-  frame:FrameEvidence; number:string; title:string; caption:string; description:string;
-  commit:string; commitBase:string; layerNames:Record<string,string>; rows:Row[];
+  figureId:string; number:string; title:string; caption:string; description:string;
+  rows:Row[];
 }
-const {frame,number,title,caption,description,commit,commitBase,layerNames,rows}=Astro.props;
+const {number,title,caption,description,rows}=Astro.props;
+const {frame,manifest,commitBase}=await labData(Astro.props.figureId);
+const commit=manifest.lab.commit;
+const layerNames=Object.fromEntries(frame.layers.map(l=>[l.id,l.name]));
 const prefix='fig-'+frame.id.toLowerCase();
 validateRows(frame,layerNames,rows);
 const sources=[...new Map(frame.layers.flatMap(l=>l.sources).map(s=>[s.id,s] as const)).values()];
@@ -46,6 +49,12 @@ const datasets=[...new Map(frame.layers.flatMap(l=>l.data ? [l.data] : []).map(d
       readout!.textContent=value;input!.setAttribute('aria-valuetext',value);
     }
     nav.hidden=false;input.addEventListener('input',select);select();
+    const table=figure.querySelector<HTMLDetailsElement>('details[data-table]');
+    if(table) {
+      let restore=false;
+      window.addEventListener('beforeprint',()=>{restore=!table.open;table.open=true;});
+      window.addEventListener('afterprint',()=>{if(restore)table.open=false;});
+    }
   }
 </script>
 <style>
@@ -62,5 +71,5 @@ const datasets=[...new Map(frame.layers.flatMap(l=>l.data ? [l.data] : []).map(d
   .research-figure summary {cursor:pointer;min-height:32px}
   output {display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .figure-sources {overflow-wrap:anywhere}
-  @media print { details[data-table]::details-content {content-visibility:visible;display:block} details[data-table] > summary {display:none} .figure-navigate {display:none} .fig-visual {background:white} }
+  @media print { details[data-table]::details-content {content-visibility:visible;display:block} details[data-table] > summary {display:none} .fig-table {overflow:visible} .fig-table td{overflow-wrap:anywhere} .figure-navigate {display:none} .fig-visual {background:white} }
 </style>
