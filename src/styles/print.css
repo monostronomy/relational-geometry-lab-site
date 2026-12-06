@@ -1,0 +1,10 @@
+@media print {
+  :root, :root[data-theme] { color-scheme: light; --font-scale: 1; }
+  .topbar, .toc, .skip-link, .reference-preview, .copy-button, .screen-only { display: none !important; }
+  .reading-grid, .prose header, .reader-section, .explorer { display: block; height: auto; max-width: none; padding: 0; }
+  .sidenote { margin-block: .5em; }
+  .scroll-box, pre { overflow: visible; }
+  .provenance { padding: 0; margin-top: 1.5em; }
+  figure { break-inside: avoid; }
+  main a[href^="https://"]::after { content: " (" attr(href) ")"; overflow-wrap: anywhere; font-size: .8em; }
+}

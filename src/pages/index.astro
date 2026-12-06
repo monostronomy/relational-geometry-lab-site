@@ -1,45 +1,17 @@
 ---
+import Reader from '../layouts/Reader.astro';
+import ReadingSection from '../components/ReadingSection.astro';
 import { readLab } from '../../scripts/lab.mjs';
 
 const { manifest } = readLab(process.cwd());
-const { lab, licenses } = manifest;
+const items = [{ id: 'research', title: 'Research' }, { id: 'experiments', title: 'Recorded experiments' }];
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Relational Geometry Lab</title>
-    <meta name="description" content="Read the mathematics and inspect the recorded experiments behind the Relational Geometry Lab." />
-  </head>
-  <body>
-    <main>
-      <h1>Relational Geometry Lab</h1>
-      <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
-      <a href={lab.source}>Read the research at this revision</a>
-      <h2>Recorded experiments</h2>
-      <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
-    </main>
-    <footer>
-      <p>{manifest.attribution}. Research revision <a href={lab.source}><code>{lab.commit}</code></a>
-        · <time datetime={lab.committedAt}>{lab.committedAt.slice(0, 10)}</time>.</p>
-      <p>Writing <a href={licenses.writing.source}>CC BY 4.0</a> · Code <a href={licenses.code.source}>MIT</a> ·
-        Released data <a href={licenses.data.source}>CC0 1.0</a> · <a href="/build.json">Build record</a></p>
-    </footer>
-  </body>
-</html>
-<style>
-  :root { color-scheme: light dark; font-family: system-ui, sans-serif; background: #f9fafb; color: #2b3240; }
-  body { margin: auto; max-width: 64ch; padding: 3rem 1.25rem; line-height: 1.65; }
-  h1, h2 { line-height: 1.2; }
-  h1 { font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -.035em; }
-  h2 { margin-top: 2.5rem; font-size: 1.35rem; }
-  a { color: #4146a2; text-underline-offset: .18em; }
-  a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-  footer { margin-top: 4rem; padding-top: .8rem; border-top: 1px solid; font-size: .875rem; }
-  code { overflow-wrap: anywhere; }
-  @media (prefers-color-scheme: dark) {
-    :root { background: #090a0f; color: #c9cdd6; }
-    a { color: #b6baff; }
-  }
-</style>
+<Reader title="Relational Geometry Lab" description="Read the mathematics and recorded experiments behind the Relational Geometry Lab." items={items}>
+  <ReadingSection id="research">
+    <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
+    <p><a href={manifest.lab.source}>Read the research at this revision</a></p>
+  </ReadingSection>
+  <ReadingSection id="experiments" title="Recorded experiments">
+    <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
+  </ReadingSection>
+</Reader>

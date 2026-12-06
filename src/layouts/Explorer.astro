@@ -1,0 +1,19 @@
+---
+import ReaderBar from '../components/ReaderBar.astro';
+import Provenance from '../components/Provenance.astro';
+import '../styles/tokens.css';
+import '../styles/reading.css';
+import '../styles/print.css';
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title} · Relational Geometry Lab</title></head>
+<body class="explorer-page">
+  <a class="skip-link" href="#stage">Skip to stage</a><ReaderBar />
+  <main class="explorer" aria-label={title}>
+    <aside tabindex="0" aria-label="Explorer controls"><slot name="controls" /></aside>
+    <section class="explorer-stage" id="stage" tabindex="-1"><h1>{title}</h1><slot /></section>
+    <aside tabindex="0" aria-label="Explorer data"><slot name="data" /><Provenance /></aside>
+  </main>
+</body></html>

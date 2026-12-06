@@ -31,11 +31,12 @@ jobs:
       - run: pnpm build
       - run: pnpm exec tsc --noEmit
       - run: node scripts/evaluate.mjs SITE-001
+      - run: node scripts/evaluate.mjs SITE-004
       - run: python3 -m unittest discover -s tests -q
         working-directory: content/lab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: pin-evidence
-          path: artifacts/SITE-001/
+          name: reader-evidence
+          path: artifacts/
           if-no-files-found: error

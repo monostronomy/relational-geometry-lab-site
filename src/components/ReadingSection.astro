@@ -1,0 +1,11 @@
+---
+interface Props { id: string; title?: string; claimId?: string }
+const { id, title, claimId } = Astro.props;
+---
+<section class="reader-section" id={id} aria-label={title}>
+  <div class="section-copy">
+    {title && <h2>{claimId && <span class="numbered-id">{claimId} · </span>}{title}</h2>}
+    <slot />
+  </div>
+  {Astro.slots.has('note') && <aside class="sidenote" aria-label={'Note for ' + (title ?? id)}><slot name="note" /></aside>}
+</section>
