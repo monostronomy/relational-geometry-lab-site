@@ -47,6 +47,6 @@ export function stageMotion(orbit:Orbit):Motion {
       const length=210*(i===3?-3:1)*p.field/Math.sqrt(12);
       spokes.push({ink:'--series-3',width:3,points:[mark,{x:mark.x,y:mark.y-length,baseX:mark.baseX,baseY:(mark.baseY ?? mark.y)-length}]});
     }
-    return {marks,strokes:spokes,readout:'Time '+p.time.toFixed(5)+' · radius '+p.radius.toFixed(9)+' · field '+p.field.toFixed(7)};
+    return {marks,strokes:spokes,readout:'Time '+p.time.toFixed(5)+' · radius '+p.radius.toFixed(9)+' · mode field '+p.field.toFixed(7)};
   }};
 }

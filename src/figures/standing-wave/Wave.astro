@@ -20,7 +20,7 @@ const rows=[
 ];
 ---
 <Figure figureId="V1" number="1" title="A triangle with a breathing radius"
-  caption="The equilateral triangle changes size twice per field cycle. The vertical strokes show signed internal fields. The gray spokes connect each site to the center."
+  caption="The radius trace shows the triangle changing size twice per field cycle. The vertical strokes show signed internal fields. The gray spokes connect each site to the center."
   description="Three outer points form an equilateral triangle. A fourth point sits at the center. Solid traces show the small-amplitude expansion and dots show the numerical integration."
   {rows}>
   <div class="wave" data-wave data-shots={JSON.stringify(shots)}>
@@ -36,6 +36,7 @@ const rows=[
     <p>The solid curves give the R-024 expansion. Dots show the integration in model units. The remaining terms have orders A⁴ in radius, A⁵ in field and A⁴ in relative angular frequency.</p>
     <div class="trace-live" data-traces set:html={traces}></div>
     <div class="trace-print" set:html={traces}></div>
+    <p hidden data-share><a data-share-frame href="#standing-wave">Link to this frame</a></p>
     <p class="print-settings">Printed reference frame at A = 0.08. <span data-print-url></span></p>
   </div>
 </Figure>
@@ -49,13 +50,33 @@ const rows=[
     const param=(name:string,fallback:number,max:number)=>{const input=url.searchParams.get(name);const v=input===null?fallback:Number(input);return Number.isFinite(v)&&v>=0&&v<=max?v:fallback;};
     const slider=get<HTMLInputElement>('#wave-amplitude');slider.value=String(param('a',.08,.15));
     let orbit=trajectory(Number(slider.value),shots),latest=0;
+    let restored=false,pending=0,lastWrite=-Infinity;
     const traces=get('[data-traces]');
-    const cursor=(step:number)=>{const x=76+(500-76-16)*step/displayedSteps;for(const line of traces.querySelectorAll('[data-clock]')) {line.setAttribute('x1',String(x));line.setAttribute('x2',String(x));}};
+    const cursor=(step:number)=>{const x=110+(500-110-16)*step/displayedSteps;for(const line of traces.querySelectorAll('[data-clock]')) {line.setAttribute('x1',String(x));line.setAttribute('x2',String(x));}};
+    function shareUrl(step:number,gain:number){
+      const next=new URL(location.href);
+      for(const [key,value,defaultValue] of [['a',orbit.A,.08],['frame',step,0],['scale',gain,magnification]] as const){
+        if(value===defaultValue)next.searchParams.delete(key);
+        else next.searchParams.set(key,String(value));
+      }
+      return next;
+    }
+    function writeUrl(){
+      clearTimeout(pending);pending=0;
+      const next=shareUrl(latest,Number(get('[data-motion-stage]').dataset.gain));
+      if(next.href===location.href)return;
+      lastWrite=performance.now();
+      try{history.replaceState(history.state,'',next);}catch{ /* Sharing and the numerical figure remain usable when history is restricted. */ }
+    }
     const address=(step:number,gain:number)=>{
       latest=step;cursor(step);
-      const next=new URL(location.href);next.searchParams.set('a',String(orbit.A));next.searchParams.set('frame',String(step));next.searchParams.set('scale',String(gain));
-      if(get('[data-motion-stage]').dataset.playing!=='true' && next.href!==location.href) history.replaceState(null,'',next);
+      const next=shareUrl(step,gain);
       get('[data-print-url]').textContent=next.href;
+      get<HTMLAnchorElement>('[data-share-frame]').href=next.href;
+      if(!restored || get('[data-motion-stage]').dataset.playing==='true' || next.href===location.href)return;
+      const delay=450-(performance.now()-lastWrite);
+      if(delay<=0)writeUrl();
+      else if(!pending)pending=window.setTimeout(writeUrl,delay);
     };
     const stage=mountStage(get('[data-motion-stage]'),stageMotion(orbit),address);
     if(!stage)continue;
@@ -75,6 +96,7 @@ const rows=[
     get('[data-wave-params]').hidden=false;
     updateText();if(orbit.A!==.08)void refreshTraces();
     stage.seek(param('frame',0,displayedSteps),param('scale',magnification,magnification));
+    restored=true;get('[data-share]').hidden=false;
     slider.addEventListener('input',()=>{orbit=trajectory(Number(slider.value),shots);stage.update(stageMotion(orbit));updateText();void refreshTraces();});
   }
 </script>
@@ -88,5 +110,5 @@ const rows=[
   .wave-trace text{white-space:pre}
   @media(max-width:600px){.wave-trace text{font-size:18px}}
   .trace-print,.print-settings{display:none}
-  @media print { .trace-live,[data-wave-params],.wave [data-method],.wave [data-seed],.wave [data-swing],.wave #wave-scope {display:none} .trace-print,.print-settings{display:block} }
+  @media print { .trace-live,[data-wave-params],[data-share],.wave [data-method],.wave [data-seed],.wave [data-swing],.wave #wave-scope {display:none} .trace-print,.print-settings{display:block} }
 </style>

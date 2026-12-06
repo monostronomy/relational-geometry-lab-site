@@ -44,7 +44,9 @@ export function mountStage(host:HTMLElement, initial:Motion, onChange?: (step:nu
     onChange?.(step,gain);
   }
   function pause() {
+    const wasRunning=running;
     running=false;readout.setAttribute('aria-live',document.activeElement===scrub?'off':'polite');cancelAnimationFrame(animation);play.textContent='Play';host.dataset.playing='false';
+    if(wasRunning)onChange?.(step,gain);
   }
   function frame(now:number) {
     if (!running) return;

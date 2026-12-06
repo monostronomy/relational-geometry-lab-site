@@ -6,7 +6,7 @@ import Claim from '../../components/Claim.astro';
 import {proofContext,renderProof,standing} from '../../../scripts/proof.mjs';
 const context=await proofContext(undefined,import.meta.env.READER_MANIFEST);
 const proof=await renderProof(standing,context.prepared.get(standing),context);
-const items=[...proof.headings.filter(h=>h.depth===2).map(h=>({id:h.slug,title:h.text})),{id:'standing-wave',title:'Explore the standing wave'}];
+const items=[...proof.headings.filter(h=>h.depth===2).map(h=>({id:h.slug,title:h.text})),{id:'standing-wave',title:'A triangle with a breathing radius'}];
 ---
 <Reader sourceHeading manifest={context.manifest} title={proof.headings[0].text} description="Read the construction of a periodic standing wave in the four-site model." {items}>
   <div class="reader-section"><div class="section-copy"><article data-lab-proof={standing} set:html={proof.code}></article>
