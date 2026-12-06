@@ -86,7 +86,7 @@ export async function evaluateFrequencies({root,evidence,record}) {
           const name=[width,theme,base].join('-')+'.png';await panels.first().screenshot({path:join(evidence,name)});screens.push(name);
         }
         await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
-        const scan=await page.evaluate(async()=>{const a=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:a.violations.map(v=>v.id),incomplete:a.incomplete.map(v=>v.id)};});
+        const scan=await page.evaluate(async()=>{const a=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:a.violations.map(v=>({id:v.id,targets:v.nodes.slice(0,3).map(n=>({target:n.target,html:n.html}))})),incomplete:a.incomplete.map(v=>v.id)};});
         assert.deepEqual(scan.violations,[]);record('browser-access','keyboard values, eight visual states and no automated WCAG A/AA failures',{screens,scan});
       }
       assert.deepEqual(outside,[]);assert.ok(requests.every(r=>!r.includes('observablehq') && !r.includes('linkedom')));

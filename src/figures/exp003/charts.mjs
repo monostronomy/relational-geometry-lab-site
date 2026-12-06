@@ -7,6 +7,7 @@ function diagram(title,description,options) {
   const svg=Plot.plot({document,className:'frequency-chart',width:540,height:210,marginLeft:64,marginRight:20,marginBottom:40,marginTop:28,
     style:{fontSize:'13px'},ariaLabel:title,ariaDescription:description,...options});
   svg.querySelector('style')?.remove();svg.removeAttribute('style');
+  for(const mark of svg.querySelectorAll('line[aria-label],path[aria-label],circle[aria-label],text[aria-label]')) mark.setAttribute('role','img');
   svg.setAttribute('font-size','13');svg.setAttribute('role','img');
   return svg.outerHTML;
 }
