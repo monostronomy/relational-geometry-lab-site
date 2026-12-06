@@ -13,6 +13,9 @@ export const standing = 'proofs/CP-005-standing.md';
 const route = '/proofs/cp-005-standing/';
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;');
 const html = value => ({ type:'html', value });
+export const mathOptions = { output:'htmlAndMathml', throwOnError:true, strict:'error',
+  trust: ({command}) => { throw new Error('unsupported TeX command '+command); },
+};
 
 export async function proofContext(root = process.cwd(), manifest = readLab(root).manifest) {
   const lab = join(root,'content/lab');
@@ -40,6 +43,12 @@ export async function renderProof(path, parsed, context) {
     const line = entry.source.line;
     anchors.set(line,[...(anchors.get(line) ?? []),entry.anchor]);
   }
+  const emitted = new Set();
+  function recordId(id, line) {
+    if (emitted.has(id)) resolver.fail(line,'duplicate rendered ID '+id);
+    emitted.add(id);
+    return id;
+  }
   const resolver = labLinks({ ...context, path, tagged:tags });
   let displays = 0;
   let inline = 0;
@@ -53,7 +62,7 @@ export async function renderProof(path, parsed, context) {
       const line = node.position?.start.line ?? 1;
       if (node.type === 'heading') {
         section = parsed.headings.get(line);
-        node.data = { hProperties:{ id:section } };
+        node.data = { hProperties:{ id:recordId(section,line) } };
       }
       sections.set(node,section);
       if (!['inlineMath','math'].includes(node.type)) return;
@@ -66,19 +75,23 @@ export async function renderProof(path, parsed, context) {
       const latex = raw.slice(opening.length,-ending.length);
       let rendered;
       try {
-        rendered = katex.renderToString(latex, { displayMode:display, output:'htmlAndMathml', throwOnError:true, strict:'error', trust:false });
+        rendered = katex.renderToString(latex, { ...mathOptions, displayMode:display });
       } catch (e) { resolver.fail(line,e.message); }
       if (!display) { inline++; compiled.set(node,rendered); return; }
       displays++;
-      const number = latex.match(/\\tag\{([0-9]+)\}/)?.[1];
-      const id = number ? 'eq-'+section+'-'+number : '';
-      if (id) {
+      const ids = [];
+      for (const match of latex.matchAll(/\\tag\{([0-9]+)\}/g)) {
+        const number = match[1];
+        const id = 'eq-'+section+'-'+number;
         if (tags.has(id)) resolver.fail(line,'duplicate equation '+number+' in '+section);
         tags.add(id);
+        ids.push(recordId(id,line));
         equations.set(number,[...(equations.get(number) ?? []),{ section,id }]);
       }
-      const source = 'latex-source-'+displays;
-      compiled.set(node,'<span class="display-wrap"'+(id ? ' id="'+escape(id)+'"' : '')+'><span class="math-scroll" tabindex="0" role="region" aria-label="Equation, scrolls sideways">'+rendered+'</span><button hidden type="button" data-copy="'+source+'">Copy LaTeX</button><span role="status"></span><span hidden id="'+source+'">'+escape(latex)+'</span></span>');
+      const source = recordId('latex-source-'+displays,line);
+      const label = 'Equation '+displays;
+      const targets = ids.map(id => '<span id="'+escape(id)+'"></span>').join('');
+      compiled.set(node,'<span class="display-wrap">'+targets+'<span class="math-scroll" tabindex="0" role="group" aria-label="'+label+'">'+rendered+'</span><button hidden type="button" aria-label="Copy LaTeX for equation '+displays+'" data-copy="'+source+'">Copy LaTeX</button><span role="status"></span><span hidden id="'+source+'">'+escape(latex)+'</span></span>');
     });
 
     function replace(parent, allowProse = true) {
@@ -87,18 +100,21 @@ export async function renderProof(path, parsed, context) {
         const line = node.position?.start.line ?? 1;
         let result;
         if (compiled.has(node)) result = [html(compiled.get(node))];
-        else if (node.type === 'html') result = [{type:'text',value:node.value}];
+        else if (node.type === 'html') resolver.fail(line,'authored HTML needs a source-specific rendering decision');
+        else if (node.type === 'image' || node.type === 'imageReference') resolver.fail(line,'image needs a local licensed asset');
         else if (node.type === 'text' && allowProse) result = resolver.prose(node.value,sections.get(node),equations,line);
         else if (node.type === 'code') {
-          const source = 'code-source-'+(++codeBlocks);
-          const fenced = parsed.original(node).match(/^(?: {0,3})(`{3,}|~{3,})[^\r\n]*\r?\n([\s\S]*?)^ {0,3}(?:`{3,}|~{3,})[ \t]*$/m);
-          const content = fenced?.[2] ?? node.value;
+          const source = recordId('code-source-'+(++codeBlocks),line);
+          const content = node.value;
           result = [html('<div class="code-block"><pre><code id="'+source+'">'+escape(content)+'</code></pre><button hidden type="button" data-copy="'+source+'">Copy code</button><span role="status"></span></div>')];
         } else {
-          if (['link','definition','image'].includes(node.type)) node.url = resolver.authored(node.url,line);
+          if (['link','definition'].includes(node.type)) node.url = resolver.authored(node.url,line);
           if (node.type === 'link' && node.children.length === 1) {
             const entry = context.entries.get(node.children[0].value);
-            if (entry) node.data = {hProperties:{dataPreview:[entry.id,entry.classification ?? 'Question',entry.firstSentence].join(' · ')}};
+            if (entry) {
+              resolver.checkCitation(entry,node.url,line);
+              node.data = {hProperties:{dataPreview:resolver.preview(entry)}};
+            }
           }
           replace(node,allowProse && !['link','linkReference','heading','image','definition'].includes(node.type));
           if (node.type === 'paragraph') {
@@ -114,7 +130,7 @@ export async function renderProof(path, parsed, context) {
         }
         if (parent.type === 'root' && node.type !== 'definition') {
           const canonical = (anchors.get(line) ?? []).filter(id => id !== parsed.headings.get(line));
-          result.unshift(...canonical.map(id => html('<span id="'+escape(id)+'" class="claim-anchor"></span>')));
+          result.unshift(...canonical.map(id => html('<span id="'+escape(recordId(id,line))+'" class="claim-anchor"></span>')));
           anchors.delete(line);
         }
         return result;

@@ -13,6 +13,15 @@ function dismiss() {
   originalDescription = null;
   bubble = null;
 }
+function placePreview() {
+  if (!bubble || !owner) return;
+  const rect = owner.getBoundingClientRect();
+  if (rect.bottom < 0 || rect.top > innerHeight) { dismiss(); return; }
+  bubble.style.left = Math.max(8, Math.min(rect.left, innerWidth - bubble.offsetWidth - 8)) + 'px';
+  bubble.style.top = (rect.bottom + bubble.offsetHeight + 8 < innerHeight ? rect.bottom + 4 : Math.max(4, rect.top - bubble.offsetHeight - 4)) + 'px';
+}
+window.addEventListener('scroll',placePreview,{capture:true,passive:true});
+window.addEventListener('resize',placePreview);
 function preview(link: HTMLAnchorElement) {
   dismiss();
   owner = link;
@@ -24,9 +33,8 @@ function preview(link: HTMLAnchorElement) {
     bubble.setAttribute('role', 'tooltip');
     bubble.textContent = link.dataset.preview ?? '';
     document.body.append(bubble);
-    const rect = link.getBoundingClientRect();
-    bubble.style.left = Math.max(8, Math.min(rect.left, innerWidth - bubble.offsetWidth - 8)) + 'px';
-    bubble.style.top = (rect.bottom + bubble.offsetHeight + 8 < innerHeight ? rect.bottom + 4 : Math.max(4, rect.top - bubble.offsetHeight - 4)) + 'px';
+    placePreview();
+    if (!bubble) return;
     link.setAttribute('aria-describedby', [originalDescription, bubble.id].filter(Boolean).join(' '));
     bubble.addEventListener('pointerenter', () => window.clearTimeout(closeTimer));
     bubble.addEventListener('pointerleave', () => { if (document.activeElement !== link) dismiss(); });
