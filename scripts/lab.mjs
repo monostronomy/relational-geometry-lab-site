@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { licenseMap } from '../src/content/credits.ts';
+import { parseFrontmatter } from 'astro/markdown';
+import { authorCredit, licenseMap } from '../src/content/credits.ts';
 
 export const labPath = 'content/lab';
 export const labUrl = 'https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB';
@@ -43,8 +44,13 @@ export function readLab(root) {
   const declaredUrl = git(root, 'config', '--blob', siteCommit + ':.gitmodules', '--get', 'submodule.content/lab.url');
   if (declaredUrl !== labUrl + '.git') throw new Error(labPath + ': unexpected canonical submodule URL');
   for (const path of ['LICENSE', 'LICENSES/CC-BY-4.0.txt', 'LICENSES/MIT.txt', 'LICENSES/CC0-1.0.txt', 'THIRD_PARTY_NOTICES.md']) {
-    if (git(directory, 'cat-file', '-t', actual + ':' + path) !== 'blob') throw new Error(path + ': missing license or notice in ' + actual);
+    let type;
+    try { type = git(directory, 'cat-file', '-t', actual + ':' + path); } catch { /* Not present at the pin. */ }
+    if (type !== 'blob') throw new Error(path + ': missing license or notice in ' + actual);
   }
+  const citation = git(directory, 'show', actual + ':CITATION.cff').replace(/^---\s*\n/, '');
+  const { frontmatter, content } = parseFrontmatter('---\n' + citation + '\n---\n');
+  if (content.trim()) throw new Error('CITATION.cff: expected a single citation document');
   const assets = new Map();
   const datasets = datasetIds.map(id => {
     const path = 'data/' + id + '.json';
@@ -61,7 +67,7 @@ export function readLab(root) {
       siteCommit,
       siteDirty: Boolean(git(root, 'status', '--porcelain=v1', '--ignore-submodules=all')),
       lab: { commit: actual, committedAt: git(directory, 'show', '-s', '--format=%cI', actual), source: treeUrl },
-      attribution: 'Relational Geometry Lab contributors',
+      attribution: authorCredit(frontmatter.authors),
       licenses: licenseMap(blobUrl, git(directory, 'show', actual + ':LICENSE')),
       datasets,
     },

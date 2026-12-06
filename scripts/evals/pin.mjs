@@ -137,8 +137,23 @@ export function evaluatePin({ root, evidence, record }) {
     git(lab, 'restore', 'data/EXP-002.json');
     writeFileSync(join(lab, 'untracked-fixture.md'), 'Uncommitted experiment.');
     negative('untracked-lab', 'content/lab: uncommitted changes at ' + labCommit + '; build from a clean lab checkout');
+    const gitPointer = readFileSync(join(lab, '.git'));
     writeFileSync(join(lab, '.git'), 'gitdir: ../missing-fixture-directory\n');
     negative('unreadable-lab', 'content/lab: expected ' + labCommit + ', actual unreadable HEAD');
+    writeFileSync(join(lab, '.git'), gitPointer);
+    rmSync(join(lab, 'untracked-fixture.md'));
+    const cff = join(lab, 'CITATION.cff');
+    writeFileSync(cff, readFileSync(cff,'utf8').replace('Relational Geometry Lab contributors','Future research contributors'));
+    git(lab, 'add', 'CITATION.cff');
+    emptyCommit(lab); git(fixture, 'add', 'content/lab'); emptyCommit(fixture);
+    build();
+    assert.equal(snapshot().attribution, 'Future research contributors');
+    assert.ok(readFileSync(join(dist,'index.html'),'utf8').includes('Future research contributors'));
+    record('rights', 'a new lab pin changes the attribution in both manifest and footer', { attribution:snapshot().attribution });
+    rmSync(dist, { recursive:true });
+    git(lab,'mv','LICENSES/MIT.txt','LICENSES/renamed-fixture.txt');
+    emptyCommit(lab); git(fixture, 'add', 'content/lab'); emptyCommit(fixture);
+    negative('missing-license','LICENSES/MIT.txt: missing license or notice in ' + commit(lab));
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
