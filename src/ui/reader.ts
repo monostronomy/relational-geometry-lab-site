@@ -24,7 +24,7 @@ function enableReader(settings: Window['rglReader']) {
     // The same system-ui stack has substantially different character widths
     // on different systems. Allow room for whole-word wraps within 64ch.
     const width = context.measureText(sample).width / Array.from(sample).length * 74;
-    prose.style.setProperty('--reading-width', width + 'px');
+    prose.closest<HTMLElement>('.reading-grid')?.style.setProperty('--reading-width', width + 'px');
   }
   function renderSettings() {
     apply();

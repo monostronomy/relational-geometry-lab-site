@@ -104,7 +104,7 @@ export async function evaluateLayout({ root, evidence, record }) {
       assert.equal(measured.noteX > measured.copyX + 100, width >= 1280);
       measures.push({ width, ...measured });
     }
-    const lines = await page.locator('p[data-measure]').evaluateAll(paragraphs => {
+    const measureLines = () => page.locator('p[data-measure]').evaluateAll(paragraphs => {
       const lengths = [];
       for (const p of paragraphs) {
         const text = p.firstChild;
@@ -119,10 +119,20 @@ export async function evaluateLayout({ root, evidence, record }) {
       }
       return lengths.slice(0, 10).sort((a,b) => a-b);
     });
+    const sampled = [];
+    for (const width of [801,1100,1280]) {
+      await page.setViewportSize({width,height:900});
+      const data = await measureLines();
+      assert.equal(data.length,10);
+      const middle = (data[4]+data[5])/2;
+      assert.ok(middle >= 66 && middle <= 75, width+'px full-line median '+middle);
+      sampled.push({width,median:middle});
+    }
+    const lines = await measureLines();
     assert.equal(lines.length, 10);
     const median = (lines[4] + lines[5]) / 2;
     record('breakpoints', '56 px bar, 220/200 px TOC and inline notes below 1280 px', { measures });
-    writeFileSync(join(evidence,'line-measure.json'), JSON.stringify({ expected:[66,75], lines, median },null,2) + '\n');
+    writeFileSync(join(evidence,'line-measure.json'), JSON.stringify({ expected:[66,75], lines, median,sampled },null,2) + '\n');
     const ref = page.locator('a[data-preview]');
     const delay = await ref.evaluate(link => new Promise(resolve => {
       const start = performance.now();
@@ -247,7 +257,7 @@ export async function evaluateLayout({ root, evidence, record }) {
     record('fallbacks', 'print retains provenance, rails focus, no JS or storage still permits navigation', { pageErrors: errors, browser: browser.version() });
     writeFileSync(join(evidence,'measurements.json'), JSON.stringify({measures,lines,scans,contrast},null,2) + '\n');
     assert.ok(median >= 66 && median <= 75, 'Full-line median: ' + median + ' characters; samples: ' + lines);
-    record('line-length', '66–75 characters on ten full visual lines in prose', { lines, median });
+    record('line-length', '66–75 characters on ten full visual lines in prose', { lines, median,sampled });
 
   } finally {
     await browser?.close();
