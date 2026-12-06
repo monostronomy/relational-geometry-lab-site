@@ -29,7 +29,7 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm exec tsc --noEmit
+      - run: pnpm exec astro check
       - run: node scripts/evaluate.mjs SITE-001
       - run: node scripts/evaluate.mjs SITE-002
       - run: python3 -m unittest discover -s tests -q
