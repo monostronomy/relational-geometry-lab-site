@@ -3,14 +3,13 @@ import Figure from '../../components/figures/Figure.astro';
 import { labData } from '../../lib/labData.ts';
 import { frequencies, frequencyRows } from './series.mjs';
 import { coefficientChart,errorChart,limitChart } from './charts.mjs';
-const {frame,manifest,commitBase,dataFor}=await labData('V3');
+const {dataFor}=await labData('V3');
 const result=frequencies(dataFor('samples'));
-const names={prediction:'Analytic prediction',samples:'Recorded integration',extrapolation:'Two-point extrapolation'};
 ---
-<Figure {frame} {commitBase} commit={manifest.lab.commit} number="3" title="Frequency shifts in five modes"
+<Figure figureId="V3" number="3" title="Frequency shifts in five modes"
   caption="The runs test the perturbation calculation. The proofs give the confinement bounds. All phases are in turns and all model quantities are dimensionless."
   description="Five panels compare recorded half-return frequency shifts with their analytic limits as amplitude decreases."
-  layerNames={names} rows={frequencyRows(result)}>
+  rows={frequencyRows(result)}>
   <div class="frequency-panels">
     {result.series.map(s=><section class="frequency-mode" data-mode={s.key}>
       <h3><span aria-hidden="true" class="mode-marker" style={'color:var('+s.token+')'}>{({circle:'●',square:'■',triangle:'▲',diamond:'◆','triangle-down':'▼'})[s.shape]}</span> {s.name}</h3>
@@ -30,4 +29,5 @@ const names={prediction:'Analytic prediction',samples:'Recorded integration',ext
   .frequency-panels .frequency-chart {display:block;width:100%;max-width:100%;height:auto}
   .frequency-chart text,.frequency-chart tspan {white-space:pre}
   .mode-marker {font-family:system-ui,sans-serif}
+  @media (max-width:600px) { .frequency-chart text {font-size:19px} }
 </style>

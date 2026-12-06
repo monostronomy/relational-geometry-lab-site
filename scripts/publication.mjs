@@ -50,7 +50,7 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
     return chain;
   }
   function obscured(node) {
-    return ancestors(node).some(n=>attribute(n,'hidden')!==undefined || attribute(n,'inert')!==undefined ||
+    return ancestors(node).some(n=>['template','noscript','#document-fragment'].includes(n.tagName ?? n.nodeName) || attribute(n,'hidden')!==undefined || attribute(n,'inert')!==undefined ||
       attribute(n,'aria-hidden')==='true' || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attribute(n,'style') ?? ''));
   }
   function inspect(node, surface, buffer) {
@@ -68,7 +68,7 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
     const proof = attribute(node,'data-lab-proof');
     if (proof !== undefined) {
       const expected = trustedProofs.get(route);
-      if (!expected || tag !== 'article' || node.attrs.some(a=>a.name !== 'data-lab-proof') ||
+      if (!expected || obscured(node) || tag !== 'article' || node.attrs.some(a=>a.name !== 'data-lab-proof') ||
           proof !== expected.path || proofContents(node) !== expected.signature || ++proofCount !== 1) throw new Error(route+': source proof does not match pinned '+proof);
       function sourceLinks(item) {
         if (item.tagName === 'a') links.add(attribute(item,'href'));
@@ -107,21 +107,29 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
       const marks = new Map();
       let frameLabel=false;
       const altIds=(attribute(node,'aria-describedby') ?? '').split(/\s+/);
+      function leafLabel(item,label) {
+        return children(item).every(child=>child.nodeName==='#text') && normalized(visible(item))===label && !obscured(item);
+      }
       function findMarks(item) {
-        const chain=ancestors(item), inside=name=>chain.some(n=>n.tagName===name);
-        if(attribute(item,'data-frame-evidence')!==undefined && inside('figcaption') && !obscured(item) && normalized(visible(item))===figure.evidence) frameLabel=true;
+        const chain=[];
+        for(let n=item;n && n!==node;n=n.parentNode) chain.push(n);
+        const inside=name=>chain.some(n=>n.tagName===name);
+        if(attribute(item,'data-frame-evidence')!==undefined && inside('figcaption') && leafLabel(item,figure.evidence)) frameLabel=true;
         const surface = attribute(item,'data-evidence-surface');
         const layer = attribute(item,'data-layer');
         if (surface || layer) {
           const expected = figure.layers.find(l => l.id === layer);
-          if (!expected || normalized(visible(item)) !== expected.evidence) throw new Error(route+': '+id+' '+layer+' omits its evidence label');
+          if (!expected || !leafLabel(item,expected.evidence)) throw new Error(route+': '+id+' '+layer+' omits its evidence label');
+          const named=parent=>normalized(visible(parent)).includes(expected.name);
+          const itemName=chain.slice(1).find(p=>['span','li','p','th','td','dd'].includes(p.tagName) && named(p));
+          const table=chain.find(n=>n.tagName==='table');
           const location = {
-            caption:inside('figcaption'), table:inside('table') && (inside('td') || inside('th') || inside('caption')),
-            legend:chain.some(n=>attribute(n,'aria-label')==='Figure legend'),
+            caption:inside('figcaption'), table:table && !['presentation','none'].includes(attribute(table,'role')) && chain.some(n=>n.tagName==='th' && attribute(n,'scope')==='row' && named(n)),
+            legend:chain.some(n=>['ul','ol','dl'].includes(n.tagName) && attribute(n,'aria-label')==='Figure legend'),
             alternative:chain.some(n=>altIds.includes(attribute(n,'id'))) || inside('svg') && (inside('title') || inside('desc')),
             reader:chain.some(n=>attribute(n,'role')==='group' && attribute(n,'aria-label')==='Evidence by layer'),
           };
-          if (!location[surface] || obscured(item)) throw new Error(route+': '+id+' '+layer+' misplaced or hidden '+surface+' evidence');
+          if (!location[surface] || !itemName) throw new Error(route+': '+id+' '+layer+' misplaced or hidden '+surface+' evidence');
           marks.set(layer+':'+surface,true);
         }
         children(item).forEach(findMarks);

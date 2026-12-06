@@ -57,6 +57,8 @@ export async function evaluateFigures({root,evidence,record}) {
       assert.equal(await stage.getByRole('img',{name:'Displacement fixture'}).count(),1);
       const step=async()=>Number(await stage.getAttribute('data-step'));
       await stage.scrollIntoViewIfNeeded();await canvas.waitFor({state:'visible'});
+      assert.equal(await canvas.getAttribute('aria-label'),'Displacement fixture');
+      assert.equal(await stage.locator('[data-still]').isVisible(),false);
       await page.waitForTimeout(2050);assert.equal(await step(),0);
       const ratio=await canvas.evaluate(el=>el.width/el.getBoundingClientRect().width);
       assert.ok(Math.abs(ratio-density)<.01);
@@ -103,7 +105,7 @@ export async function evaluateFigures({root,evidence,record}) {
       });assert.equal(await step(),20);
       assert.equal(await nav.inputValue(),'1');
       const result=await figure.ariaSnapshot();
-      assert.ok(result.includes('Half-return prediction') && result.includes('Measured'));
+      assert.ok(result.includes('Analytic prediction') && result.includes('Measured'));
       writeFileSync(join(evidence,'accessible-figure.txt'),result+'\n');
       await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
       const scan=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:r.violations.map(v=>v.id),incomplete:r.incomplete.map(v=>v.id)};});
