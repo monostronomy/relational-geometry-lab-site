@@ -1,5 +1,6 @@
 ---
 import { readLab } from '../../scripts/lab.mjs';
+import preferencesURL from '../ui/initial-preferences.js?url';
 import ReaderBar from '../components/ReaderBar.astro';
 import Toc from '../components/Toc.astro';
 import Provenance from '../components/Provenance.astro';
@@ -12,7 +13,7 @@ const manifest = Astro.props.manifest ?? import.meta.env.READER_MANIFEST ?? read
 ---
 <!doctype html>
 <html lang="en"><head>
-  <meta charset="utf-8" /><script is:inline src="/reader-preferences.js"></script><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" /><script is:inline src={preferencesURL}></script><meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title === 'Relational Geometry Lab' ? title : title + ' · Relational Geometry Lab'}</title>
   <meta name="description" content={description} />
 </head><body>

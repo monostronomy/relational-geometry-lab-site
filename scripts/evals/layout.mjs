@@ -72,12 +72,13 @@ export async function evaluateLayout({ root, evidence, record }) {
           .map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4).reduce((n,x,i) => n + x*[.2126,.7152,.0722][i],0);
         const ratio = (a,b) => (Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
         const link = ratio(colors['accent-text'],colors.canvas);
+        const surfaceText = ratio(colors['accent-text'],colors.surface);
         const focus = Math.min(ratio(colors['focus-ring'],colors.canvas),ratio(colors['focus-ring'],colors.surface));
-        assert.ok(link >= 5 && focus >= 3, theme + ' ' + accent + ' link ' + link + ' focus ' + focus);
+        assert.ok(link >= 5 && surfaceText >= 4.5 && focus >= 3, theme + ' ' + accent + ' link ' + link + ' focus ' + focus);
         const fallback = accent === 'graphite' || (theme === 'light' && ['orange','emerald','volt','gold'].includes(accent));
         assert.equal(colors['focus-ring'], fallback ? (theme === 'dark' ? 'rgb(145, 201, 224)' : 'rgb(31, 111, 139)') : colors['accent-primary']);
         assert.equal(colors['series-1'], theme === 'dark' ? 'rgb(90, 153, 255)' : 'rgb(20, 72, 196)');
-        accentResults.push({theme,base,accent,link,focus});
+        accentResults.push({theme,base,accent,link,surfaceText,focus});
       }
       }
     }
@@ -210,20 +211,38 @@ export async function evaluateLayout({ root, evidence, record }) {
       scans.push({layout:'explorer',width,violations});
     }
     for (const name of ['Explorer controls','Explorer data']) {
-      await page.getByRole('complementary',{name}).focus();
-      assert.equal(await page.getByRole('complementary',{name}).evaluate(n => n === document.activeElement), true);
+      await page.getByRole('region',{name}).focus();
+      assert.equal(await page.getByRole('region',{name}).evaluate(n => n === document.activeElement), true);
     }
+    const lightPalettes = [];
     for (const javaScriptEnabled of [false,true]) {
       const alternate = await contextFor({javaScriptEnabled, viewport:{width:375,height:800}, colorScheme:'light'});
       if (javaScriptEnabled) await alternate.addInitScript(() => Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Denied','SecurityError');}}));
       const p = await alternate.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto('https://reader.test/fixture/reading/');
       assert.ok(await p.locator('main h1').isVisible());
       assert.equal(await p.locator('[data-js-controls]').isVisible(),javaScriptEnabled);
+      lightPalettes.push(await p.evaluate(() => {
+        const style = getComputedStyle(document.documentElement);
+        return Object.fromEntries([...style].filter(key => /^--(?:c60-|c30-|series-|div-|status-|focus-|figure-bg|accent-text)/.test(key)).map(key => [key,style.getPropertyValue(key).trim().toLowerCase()]));
+      }));
       assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--series-1').trim().toLowerCase()),'#1448c4');
       await p.locator('.mobile-nav summary').click(); await p.locator('.mobile-nav a[href="#proof"]').click();
       assert.equal(new URL(p.url()).hash, '#proof');
       await alternate.close();
     }
+    assert.deepEqual(lightPalettes[0],lightPalettes[1]);
+    const missing = await contextFor({viewport:{width:375,height:800}});
+    let blockedPreference = false;
+    await missing.route(/initial-preferences[^/]*[.]js$/, route => { blockedPreference = true; return route.abort(); });
+    const fallback = await missing.newPage();
+    fallback.on('pageerror', error => errors.push(error.message));
+    await fallback.goto('https://reader.test/fixture/reading/');
+    assert.equal(blockedPreference,true);
+    assert.equal(await fallback.locator('[data-js-controls]').isVisible(),false);
+    await fallback.locator('.mobile-nav summary').click();
+    await fallback.locator('.mobile-nav a[href="#proof"]').click();
+    assert.equal(new URL(fallback.url()).hash,'#proof');
+    await missing.close();
     assert.deepEqual(errors, []);
     record('fallbacks', 'print retains provenance, rails focus, no JS or storage still permits navigation', { pageErrors: errors, browser: browser.version() });
     writeFileSync(join(evidence,'measurements.json'), JSON.stringify({measures,lines,scans,contrast},null,2) + '\n');

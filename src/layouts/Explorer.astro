@@ -1,5 +1,6 @@
 ---
 import { readLab } from '../../scripts/lab.mjs';
+import preferencesURL from '../ui/initial-preferences.js?url';
 import ReaderBar from '../components/ReaderBar.astro';
 import Provenance from '../components/Provenance.astro';
 import '../styles/tokens.css';
@@ -10,12 +11,12 @@ const { title } = Astro.props;
 const manifest = Astro.props.manifest ?? import.meta.env.READER_MANIFEST ?? readLab().manifest;
 ---
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><script is:inline src="/reader-preferences.js"></script><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title} · Relational Geometry Lab</title></head>
+<html lang="en"><head><meta charset="utf-8" /><script is:inline src={preferencesURL}></script><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title} · Relational Geometry Lab</title></head>
 <body class="explorer-page">
   <a class="skip-link" href="#stage">Skip to stage</a><ReaderBar />
   <main class="explorer" aria-label={title}>
-    <aside tabindex="0" aria-label="Explorer controls"><slot name="controls" /></aside>
+    <section tabindex="0" aria-label="Explorer controls"><slot name="controls" /></section>
     <section class="explorer-stage" id="stage" tabindex="-1"><h1>{title}</h1><slot /></section>
-    <aside tabindex="0" aria-label="Explorer data"><slot name="data" /><Provenance manifest={manifest} /></aside>
+    <section tabindex="0" aria-label="Explorer data"><slot name="data" /><Provenance manifest={manifest} /></section>
   </main>
 </body></html>
