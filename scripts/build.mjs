@@ -1,9 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readLab } from './lab.mjs';
+import { readCatalog } from './corpus.mjs';
 
 const root = process.cwd();
 const { manifest, assets } = readLab(root);
+const catalog = readCatalog(join(root, 'content/lab'));
+console.log('Indexed ' + catalog.entries.length + ' research records.');
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
 const { build } = await import('astro');
 await build({ root });
