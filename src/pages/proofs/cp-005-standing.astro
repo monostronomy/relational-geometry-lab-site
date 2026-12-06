@@ -1,39 +1,29 @@
 ---
 import 'katex/dist/katex.min.css';
+import Reader from '../../layouts/Reader.astro';
+import Wave from '../../figures/standing-wave/Wave.astro';
 import Claim from '../../components/Claim.astro';
-import Provenance from '../../components/Provenance.astro';
-import { proofContext, renderProof, standing } from '../../../scripts/proof.mjs';
-const context = await proofContext(undefined, import.meta.env.READER_MANIFEST);
-const proof = await renderProof(standing, context.prepared.get(standing), context);
-
+import {proofContext,renderProof,standing} from '../../../scripts/proof.mjs';
+const context=await proofContext(undefined,import.meta.env.READER_MANIFEST);
+const proof=await renderProof(standing,context.prepared.get(standing),context);
+const items=[...proof.headings.filter(h=>h.depth===2).map(h=>({id:h.slug,title:h.text})),{id:'standing-wave',title:'Explore the standing wave'}];
 ---
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>{proof.headings[0].text} · Relational Geometry Lab</title>
-<meta name="description" content="Read the construction of an exact periodic standing wave in the four-site model."/></head>
-<body>
-<a href="/">Relational Geometry Lab</a>
-<main id="proof"><article data-lab-proof={standing} set:html={proof.code}></article><Claim entry={context.entries.get('R-024')!} entries={context.entries} commitBase={context.commitBase} /></main>
-<p><a href={context.commitBase + '/' + standing}>Original proof at this revision</a></p>
-<Provenance manifest={context.manifest} />
-<script>
-  import '../../ui/references';
-</script></body></html>
+<Reader sourceHeading manifest={context.manifest} title={proof.headings[0].text} description="Read the construction of a periodic standing wave in the four-site model." {items}>
+  <div class="reader-section"><div class="section-copy"><article data-lab-proof={standing} set:html={proof.code}></article>
+    <p><a href={context.commitBase+'/'+standing}>Original proof at this revision</a></p></div>
+    <aside class="sidenote"><Claim entry={context.entries.get('R-024')!} entries={context.entries} commitBase={context.commitBase}/></aside>
+  </div>
+  <section class="reader-section" id="standing-wave"><div class="section-copy"><Wave/></div></section>
+</Reader>
 <style is:global>
-  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-  body { margin: auto; max-width: 64ch; padding: 1.5rem 1rem; line-height: 1.65; }
-  main { font-size: 1.0625rem; }
-  h1, h2 { line-height: 1.25; }
-  footer { margin-top: 3rem; border-top: 1px solid; font-size: .875rem; overflow-wrap: anywhere; }
-  .display-wrap { display: block; margin: 1.25em 0; }
-  .math-scroll, pre { display: block; max-width: 100%; overflow-x: auto; }
-  .math-scroll .katex-display { width: max-content; min-width: 100%; margin: .3em 0; }
-  .katex { font-size: 1.08em; }
-  .display-wrap button, .code-block button { font: inherit; font-size: .8125rem; }
-  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  .math-scroll .tag { font-variant-numeric: tabular-nums; }
-  .reference-preview { position: fixed; z-index: 2; padding: .75rem 1rem; max-width: min(29rem, calc(100vw - 2rem)); max-height: 40vh; overflow: auto; border: 1px solid currentColor; background: Canvas; color: CanvasText; }
-  .link-row { display: block; margin-top: .4em; font-size: .9375rem; }
-  .table-scroll { max-width: 100%; overflow-x: auto; }
-  @media print { button { display: none; } .math-scroll, pre {overflow:visible} }
+  .display-wrap {display:block;margin:1.25em 0}
+  .math-scroll, .code-block pre {display:block;max-width:100%;overflow-x:auto}
+  .math-scroll .katex-display {width:max-content;min-width:100%;margin:.3em 0}
+  .katex {font-size:1.08em}
+  .display-wrap button,.code-block button {font:inherit;font-size:.8125rem;min-height:24px}
+  .math-scroll .tag {font-variant-numeric:tabular-nums}
+  .link-row {display:block;margin-top:.4em;font-size:.9375rem}
+  .table-scroll {max-width:100%;overflow-x:auto}
+  .research-figure header {display:block}
+  @media print {.display-wrap button,.code-block button{display:none}.math-scroll,.code-block pre{overflow:visible}}
 </style>

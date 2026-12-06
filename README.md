@@ -19,6 +19,8 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
+SITE-008 places the four-site standing wave beside its original proof. The radius and field traces share a clock, show the analytic expansion and integrated trajectory, and retain their physical units when geometric displacement is magnified. The complete positive amplitude slider is marked numerically explorable with an unquantified analytic range. The default uses the saved EXP-003 shooting radius and period. Run `node scripts/evaluate.mjs SITE-008` after building for the eight native return comparisons and browser replay checks.
+
 SITE-007 adds the EXP-003 experiment page. Its five coefficient panels, logarithmic difference plot and shared phase limits are SVGs computed from the checked research data during the offline build. The same values appear in the keyboard readout and printable table. Run `node scripts/evaluate.mjs SITE-007` after building for the independent numerical comparisons and browser evidence.
 
 SITE-006 supplies figure captions, source links, keyboard point readouts, HTML tables and motion controls. The static diagram and print frame use the same source snapshot. Playback starts paused and stops off screen. Run `node scripts/evaluate.mjs SITE-006` for the two-panel browser fixture, real canvas scale measurements at two pixel densities and the RK4 oscillator convergence report.
