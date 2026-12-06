@@ -87,6 +87,7 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
           return {violations:result.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),incomplete:result.incomplete.map(v=>v.id)};
         });
         scans.push({path,...scan});assert.deepEqual(scan.violations,[],path);
+        writeFileSync(join(evidence,prefix+'-'+['home','proof','experiment'][index]+'-accessibility.txt'),await page.locator('main').ariaSnapshot());
       }
       if(!hosted && enabled){
         const name=['home','proof','experiment'][index];
@@ -98,6 +99,12 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
           if(index===0 && media==='screen')await page.screenshot({path:join(evidence,file)});
           else await target.screenshot({path:join(evidence,file)});
           screens.push(file);
+          if(media==='print'){
+            assert.equal(await page.locator('.topbar').isVisible(),false);
+            assert.equal(await page.locator('footer').isVisible(),true);
+            await page.evaluate(()=>scrollTo(0,0));
+            const overview=name+'-print-page.png';await page.screenshot({path:join(evidence,overview)});screens.push(overview);
+          }
         }
         await page.emulateMedia({media:'screen'});
       }
@@ -116,9 +123,16 @@ async function crawl({dist,files,evidence,origin,enabled=true,hosted=false}){
       assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage)),[]);
       assert.deepEqual(await ctx.cookies(),[]);
       assert.deepEqual(await page.evaluate(()=>window.policyIssues),[]);
+      await ctx.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
+      await page.goto(origin+'/');
+      await page.locator('[data-toggle-theme]').click();
+      assert.ok(await page.locator('.open-questions').isVisible());
     }
-    action='permanent redirect';
-    await page.goto(origin+redirectPath+'#constructing-a-periodic-orbit');
+    action=hosted?'permanent redirect':'declared redirect destination';
+    assert.equal(rules.redirects.get(redirectPath),routes[1]);
+    // Playwright handles only the first hop of a fulfilled 301 in an offline profile.
+    // The real preview follows the redirect over HTTP and checks fragment inheritance.
+    await page.goto(origin+(hosted?redirectPath:rules.redirects.get(redirectPath))+'#constructing-a-periodic-orbit');
     assert.equal(new URL(page.url()).pathname,routes[1]);assert.equal(new URL(page.url()).hash,'#constructing-a-periodic-orbit');
     assert.equal(await page.locator('#constructing-a-periodic-orbit').count(),1);
     await page.waitForLoadState('networkidle');await Promise.all(responses);
@@ -156,5 +170,17 @@ export async function evaluatePreview({root,evidence,record,localOnly=false}){
   const redirect=await fetch(origin+redirectPath,{redirect:'manual'});assert.equal(redirect.status,301);
   assert.equal(new URL(redirect.headers.get('location'),origin).href,origin+routes[1]);
   for(const enabled of [true,false])record(enabled?'hosted-preview':'hosted-no-script','Genuine Pages response headers, first-party assets and anchored navigation',await crawl({dist,files,evidence,origin,enabled,hosted:true}));
-  return ['mono preview, accessibility and Pages settings review'];
+  if(!process.env.RGL_REVIEW_COMMENT)return ['mono preview, accessibility and Pages settings review'];
+  const id=process.env.RGL_REVIEW_COMMENT;
+  assert.match(id,/^[1-9]\d{0,17}$/);
+  const repo='repos/monostronomy/relational-geometry-lab-site';
+  const api=path=>JSON.parse(execFileSync('gh',['api',repo+path],{encoding:'utf8'}));
+  const comment=api('/issues/comments/'+id);
+  assert.equal(comment.user.login,'monostronomy');
+  const number=new URL(comment.issue_url).pathname.match(/^\/repos\/monostronomy\/relational-geometry-lab-site\/issues\/(\d+)$/)?.[1];
+  assert.ok(number);const pr=api('/pulls/'+number);
+  assert.equal(pr.head.repo.full_name,'monostronomy/relational-geometry-lab-site');assert.equal(pr.head.sha,manifest.siteCommit);
+  const lines=comment.body.split(/\r?\n/).map(s=>s.trim());
+  for(const line of ['Accept slice 1',manifest.siteCommit,manifest.lab.commit,origin,'Visual and accessibility review complete','Pages settings checked'])assert.ok(lines.includes(line),'Missing review line '+line);
+  record('owner-acceptance','mono recorded the hosted visual, accessibility and Pages settings review for this exact site and lab revision',{comment:comment.html_url,origin,site:manifest.siteCommit,lab:manifest.lab.commit});
 }
