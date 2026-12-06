@@ -1,5 +1,5 @@
 @media print {
-  html:root, html:root[data-theme][data-base] {
+  html:root:not([data-theme]), html:root[data-theme][data-base] {
     color-scheme: light; --font-scale: 1; --canvas: white; --canvas-sunken: #f3f4f6;
     --surface: white; --figure-bg: white; --read-text: #2b3240; --text-primary: #111827;
     --series-1: #1448C4;
