@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readLab } from './lab.mjs';
 import { proofContext } from './proof.mjs';
 import { evidenceIndex } from './evidence.mjs';
+import { checkStatic } from './preview-policy.mjs';
 import { auditOutput } from './publication.mjs';
 
 import { prepareFonts } from './fonts.mjs';
@@ -27,6 +28,7 @@ try {
   await mkdir(join(output,'data'),{recursive:true});
   for (const [path,bytes] of assets) await writeFile(join(output,path),bytes);
   await writeFile(join(output,'build.json'),JSON.stringify(manifest,null,2)+'\n');
+  checkStatic(root,output);
   await rm(destination,{recursive:true,force:true});
   await rename(output,destination);
 } finally {

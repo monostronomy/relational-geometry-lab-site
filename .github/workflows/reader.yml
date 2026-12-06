@@ -39,6 +39,7 @@ jobs:
       - run: node scripts/evaluate.mjs SITE-006
       - run: node scripts/evaluate.mjs SITE-007
       - run: node scripts/evaluate.mjs SITE-008
+      - run: node scripts/evaluate.mjs SITE-009 --local
       - run: python3 -m unittest discover -s tests -q
         working-directory: content/lab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -56,6 +57,9 @@ jobs:
             artifacts/SITE-007/*.json
             artifacts/SITE-008/*.png
             artifacts/SITE-008/*.json
+            artifacts/SITE-009-local/*.png
+            artifacts/SITE-009-local/*.json
+            artifacts/SITE-009-local/*.txt
             artifacts/SITE-006/*.txt
             artifacts/SITE-006/*.png
             artifacts/SITE-004/*.json
