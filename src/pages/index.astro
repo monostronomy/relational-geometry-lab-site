@@ -1,9 +1,12 @@
 ---
 import { readLab } from '../../scripts/lab.mjs';
+import { readCatalog } from '../../scripts/corpus.mjs';
 import Provenance from '../components/Provenance.astro';
 
 const manifest: ReturnType<typeof readLab>['manifest'] = import.meta.env.READER_MANIFEST ?? readLab().manifest;
 const { lab } = manifest;
+const standing = readCatalog('content/lab').entries.find(entry => entry.id === 'R-024');
+if (!standing) throw new Error('Missing R-024 in the pinned research catalog');
 ---
 <!doctype html>
 <html lang="en">
@@ -18,6 +21,8 @@ const { lab } = manifest;
       <h1>Relational Geometry Lab</h1>
       <p>Can geometry emerge from the relationships among objects? The lab studies this question through mathematical models, proofs and reproducible experiments.</p>
       <a href={lab.source}>Read the research at this revision</a>
+      <h2>Standing wave</h2>
+      <p><a href="/proofs/cp-005-standing/">{standing.id} · {standing.title}</a></p>
       <h2>Recorded experiments</h2>
       <ul>{manifest.datasets.map(dataset => <li><a href={'/' + dataset.path}>{dataset.id} data (JSON)</a></li>)}</ul>
     </main>
