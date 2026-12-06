@@ -1,6 +1,6 @@
 ---
 import { readLab } from '../../scripts/lab.mjs';
-const { manifest: { lab, licenses, attribution } } = readLab(process.cwd());
+const { manifest: { lab, licenses, attribution } } = readLab();
 ---
 <footer class="provenance">
   <p>{attribution}. Research revision <a href={lab.source}><code>{lab.commit}</code></a>

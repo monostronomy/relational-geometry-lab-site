@@ -65,6 +65,14 @@ export function evaluatePin({ root, evidence, record }) {
     const before = inventory(lab);
     const store = dirname(command(root, 'pnpm', ['store', 'path']).output);
     command(fixture, 'pnpm', ['install', '--offline', '--frozen-lockfile', '--store-dir', store]);
+    const invalidPage = join(fixture, 'src/pages/invalid-type.astro');
+    writeFileSync(invalidPage, '---\nconst title: string = 17;\n---\n<h1>{title}</h1>\n');
+    const typeError = command(fixture, 'pnpm', ['exec', 'astro', 'check'], true);
+    assert.equal(typeError.code, 1);
+    assert.match(typeError.output, /invalid-type\.astro/);
+    assert.match(typeError.output, /ts\(2322\)/);
+    rmSync(invalidPage);
+    record('template-type-error', 'Astro rejects an incompatible assignment in a page', { diagnostic: 'TS2322' });
     const trace = join(scratch, 'network.log');
     const build = () => command(fixture, 'pnpm', ['build']);
     command(fixture, 'strace', ['-f', '-qq', '-s', '256', '-e', 'trace=%network', '-e', 'signal=none', '-o', trace, 'pnpm', 'build']);

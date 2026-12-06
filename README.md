@@ -10,7 +10,7 @@ Use Git 2.41 or later for the SHA-256 repositories, Node 22.23.5 and pnpm 10.34.
 git submodule update --init
 pnpm install --frozen-lockfile
 pnpm build
-pnpm exec tsc --noEmit
+pnpm exec astro check
 node scripts/evaluate.mjs SITE-001
 ```
 
@@ -18,6 +18,6 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
-SITE-001 supplies the static build, data downloads, provenance footer and pin evaluation. The next tickets add the source catalog and the reading layout. The first preview will include the standing-wave proof and five EXP-003 frequency panels. Only mono merges site releases. [Build plan and tickets](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/buildplan.md) · [Acceptance evaluations](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/site-evals.md)
+SITE-001 supplies the static build, data downloads, provenance footer and pin evaluation. The source catalog is under review in [PR 2](https://github.com/monostronomy/relational-geometry-lab-site/pull/2). The reading layout is in [PR 3](https://github.com/monostronomy/relational-geometry-lab-site/pull/3). The first preview will include the standing-wave proof and five EXP-003 frequency panels. Only mono merges site releases. [Build plan and tickets](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/buildplan.md) · [Acceptance evaluations](https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB/blob/774aad90d80eb47772db147ff63d51fcfca2915f9379bd50b5e369f9817cfaa8/project_docs/site-evals.md)
 
 For reuse, consult the [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).

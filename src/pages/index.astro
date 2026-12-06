@@ -2,7 +2,7 @@
 import { readLab } from '../../scripts/lab.mjs';
 import Provenance from '../components/Provenance.astro';
 
-const { manifest } = readLab(process.cwd());
+const { manifest } = readLab();
 const { lab } = manifest;
 ---
 <!doctype html>

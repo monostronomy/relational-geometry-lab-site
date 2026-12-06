@@ -15,7 +15,7 @@ function git(root, ...args) {
 
 // Always take the expected pin from the committed site tree. A staged gitlink
 // alone must never change the research attributed to a given site revision.
-export function readLab(root) {
+export function readLab(root = process.cwd()) {
   const siteCommit = git(root, 'rev-parse', '--verify', 'HEAD');
   const entry = git(root, 'ls-tree', siteCommit, '--', labPath);
   const [mode, type, expected, path] = entry.split(/\s+/);
