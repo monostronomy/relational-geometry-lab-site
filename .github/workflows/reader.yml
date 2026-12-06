@@ -36,6 +36,7 @@ jobs:
       - run: node scripts/evaluate.mjs SITE-003
       - run: node scripts/evaluate.mjs SITE-004
       - run: node scripts/evaluate.mjs SITE-005
+      - run: node scripts/evaluate.mjs SITE-006
       - run: python3 -m unittest discover -s tests -q
         working-directory: content/lab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,6 +49,9 @@ jobs:
             artifacts/SITE-002/*.json
             artifacts/SITE-003/*.json
             artifacts/SITE-005/*.json
+            artifacts/SITE-006/*.json
+            artifacts/SITE-006/*.txt
+            artifacts/SITE-006/*.png
             artifacts/SITE-004/*.json
             artifacts/SITE-004/*.png
           if-no-files-found: error

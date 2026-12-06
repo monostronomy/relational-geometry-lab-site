@@ -1,0 +1,27 @@
+---
+import Reader from '../../src/layouts/Reader.astro';
+import Figure from '../../src/components/figures/Figure.astro';
+import SiteDiagram from '../../src/components/figures/SiteDiagram.astro';
+import Stage from '../../src/components/figures/Stage.astro';
+import { labData } from '../../src/lib/labData.ts';
+import { fixtureMotion } from './fixture-model.ts';
+const { frame:full,manifest,commitBase,dataFor }=await labData('V3');
+const frame={...full,layers:full.layers.filter(l=>l.id!=='extrapolation')};
+const data=dataFor('samples') as {measurements:{amplitude:number;steps_per_quarter:number;half_detuning_coefficients:{shear:number}}[];predicted_half_coefficients:{shear:number}};
+const sample=data.measurements.find(row=>row.amplitude===.08 && row.steps_per_quarter===256)!;
+const rows=[{layer:'prediction',label:'Shear prediction at zero amplitude',value:String(data.predicted_half_coefficients.shear),unit:'turns per amplitude squared'},
+  {layer:'samples',label:'Shear at amplitude 0.08, 256 steps per quarter',value:String(sample.half_detuning_coefficients.shear),unit:'turns per amplitude squared'}];
+---
+<Reader title="Figure controls" description="Static figure and motion evaluation" items={[]} manifest={manifest}>
+<Figure {frame} {rows} {commitBase} commit={manifest.lab.commit} number="1" title="Shear frequency" caption="A source prediction and a saved frequency measurement." description="Two panels show the two shear coefficients." layerNames={{samples:'Saved sample',prediction:'Half-return prediction'}}>
+  {rows.map((row,i)=><SiteDiagram id={row.layer} width={300} height={50} title={row.label} description={row.value+' '+row.unit}><text x="8" y="20" fill="currentColor">{row.label}</text><circle cx={40+8000*Number(row.value)} cy="35" r="4" stroke="var(--series-1)" fill={i?'var(--series-1)':'var(--figure-bg)'} /></SiteDiagram>)}
+</Figure>
+<Stage id="test-stage" title="Displacement fixture" description="A point moving along a horizontal guide." initial={fixtureMotion.snapshot(0)} magnification={3} steps={fixtureMotion.steps}/>
+<div style="height:1300px"></div>
+</Reader>
+<script>
+  import { mountStage } from '../../src/components/figures/motion.ts';
+  import { fixtureMotion } from './fixture-model.ts';
+  mountStage(document.querySelector('#test-stage')!,fixtureMotion);
+</script>
+<style>svg[data-panel]{display:block;width:100%}</style>

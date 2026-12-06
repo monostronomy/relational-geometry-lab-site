@@ -5,6 +5,7 @@ import { evaluatePin } from './evals/pin.mjs';
 import { evaluateCatalog } from './evals/catalog.mjs';
 import { evaluateProof } from './evals/proof.mjs';
 import { evaluateEvidence } from './evals/evidence.mjs';
+import { evaluateFigures } from '../tests/figures/evaluate.mjs';
 import { evaluateLayout } from './evals/layout.mjs';
 
 process.env.ASTRO_TELEMETRY_DISABLED = '1';
@@ -12,7 +13,7 @@ const root = process.cwd();
 const args = process.argv.slice(2);
 const ticket = n => 'SITE-' + String(n).padStart(3, '0');
 const lastTicket = [9, 13, 17, 23];
-const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog], ['SITE-003', evaluateProof], ['SITE-004', evaluateLayout], ['SITE-005', evaluateEvidence]]);
+const suites = new Map([['SITE-001', evaluatePin], ['SITE-002', evaluateCatalog], ['SITE-003', evaluateProof], ['SITE-004', evaluateLayout], ['SITE-005', evaluateEvidence], ['SITE-006', evaluateFigures]]);
 const slice = args[0] === '--slice' && args.length === 2 && /^[1-4]$/.test(args[1]) ? Number(args[1]) : 0;
 if (!slice && (args.length !== 1 || !suites.has(args[0]))) {
   console.error('Expected an implemented ticket (' + [...suites.keys()].join(', ') + ') or --slice 1 through 4');
