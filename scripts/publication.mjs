@@ -95,7 +95,7 @@ export function auditPage(html, route, context, index, trustedProofs, approvals 
       const first=match && Number(match[2]), last=match && Number(match[3] ?? match[2]);
       if (!original || !['q','blockquote'].includes(tag) || first<1 || last<first || last>original.split(/\r?\n/).length ||
           children(node).some(n=>n.nodeName !== '#text') || original.split(/\r?\n/).slice(first-1,last).join('\n') !== visible(node) ||
-          attribute(node,'cite') !== context.commitBase+'/'+match[1].split('/').map(encodeURIComponent).join('/')+'#L'+first ||
+          attribute(node,'cite') !== context.commitBase+'/'+match[1].split('/').map(encodeURIComponent).join('/')+'?plain=1#L'+first ||
           node.attrs.some(a=>!['cite','data-lab-quote'].includes(a.name))) throw new Error(route+': quotation differs from '+quotation);
       return;
     }

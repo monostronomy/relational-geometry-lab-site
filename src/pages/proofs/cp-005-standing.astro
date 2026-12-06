@@ -35,5 +35,5 @@ const proof = await renderProof(standing, context.prepared.get(standing), contex
   .reference-preview { position: fixed; z-index: 2; padding: .75rem 1rem; max-width: min(29rem, calc(100vw - 2rem)); max-height: 40vh; overflow: auto; border: 1px solid currentColor; background: Canvas; color: CanvasText; }
   .link-row { display: block; margin-top: .4em; font-size: .9375rem; }
   .table-scroll { max-width: 100%; overflow-x: auto; }
-  @media print { button { display: none; } }
+  @media print { button { display: none; } .math-scroll, pre {overflow:visible} }
 </style>

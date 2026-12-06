@@ -115,7 +115,7 @@ export async function evaluateEvidence({root,record}) {
   const originals=context.sourceText.get(quotePath).split('\n');
   const i=originals.findIndex(s=>s.includes('implicit function theorem'));
   const line=originals[i].replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-  const quote='<q data-lab-quote="'+quotePath+'#L'+(i+1)+'" cite="'+context.commitBase+'/'+quotePath+'#L'+(i+1)+'">'+line+'</q>';
+  const quote='<q data-lab-quote="'+quotePath+'#L'+(i+1)+'" cite="'+context.commitBase+'/'+quotePath+'?plain=1#L'+(i+1)+'">'+line+'</q>';
   check(insert(quote));
   assert.throws(()=>check(insert(quote.replace('implicit function','different'))),/quotation differs/);
   record('layer-surfaces','model assumption, derived formula, measured inputs and illustrative integration retain their labels on five surfaces',{figure:figure.id,surfaces});
