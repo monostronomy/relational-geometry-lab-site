@@ -39,14 +39,27 @@ export function evaluatePin({ root, evidence, record }) {
   const emptyCommit = dir => git(dir, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Evaluation fixture');
   // Resolve only the public lab URL to the existing local checkout. The
   // recursive clone still has to initialize a genuine detached submodule.
-  const localLab = pathToFileURL(join(root, 'content/lab')).href;
   try {
+    const upstreamFixture = join(scratch, 'upstream');
+    const expectedPin = commit(join(root, 'content/lab'));
+    git(root, 'clone', '--no-local', join(root, 'content/lab'), upstreamFixture);
+    git(upstreamFixture, 'switch', '-C', 'main', expectedPin);
+    const divergingPath = join(upstreamFixture, 'data/EXP-002.json');
+    const laterData = JSON.parse(readFileSync(divergingPath, 'utf8'));
+    writeFileSync(divergingPath, JSON.stringify({ ...laterData, fixtureRevision: 'newer main' }));
+    git(upstreamFixture, 'add', 'data/EXP-002.json');
+    emptyCommit(upstreamFixture);
+    const newer = commit(upstreamFixture);
+    assert.notEqual(newer, expectedPin);
+    const localLab = pathToFileURL(upstreamFixture).href;
     git(root, '-c', 'protocol.file.allow=always', '-c', 'url.' + localLab + '.insteadOf=' + upstream,
       'clone', '--recursive', '--no-local', root, fixture);
     const siteCommit = commit(fixture);
     assert.equal(siteCommit, commit(root));
     const labCommit = commit(lab);
     const date = git(lab, 'log', '-1', '--format=%cI');
+    assert.equal(labCommit, expectedPin);
+    assert.equal(git(lab, 'rev-parse', 'refs/remotes/origin/main'), newer);
     assert.notEqual(siteCommit, labCommit);
     assert.equal(command(lab, 'git', ['symbolic-ref', '-q', 'HEAD'], true).code, 1);
     const before = inventory(lab);
@@ -56,11 +69,13 @@ export function evaluatePin({ root, evidence, record }) {
     const build = () => command(fixture, 'pnpm', ['build']);
     command(fixture, 'strace', ['-f', '-qq', '-s', '256', '-e', 'trace=%network', '-e', 'signal=none', '-o', trace, 'pnpm', 'build']);
     const network = readFileSync(trace, 'utf8').split('\n').filter(line => /(?:connect|sendto|sendmsg|sendmmsg)\(.*\bAF_INET6?\b/.test(line));
+    writeFileSync(join(evidence, 'network.log'), ['Build-time IP destination syscalls: ' + network.length, ...network].join('\n') + '\n');
     assert.equal(network.length, 0, 'Build attempted an IP connection: ' + network[0]);
     record('offline-build', 'fresh recursive clone, frozen cache, zero outbound IP destinations', { outbound: network.length, detached: true });
     const snapshot = () => JSON.parse(readFileSync(join(dist, 'build.json'), 'utf8'));
     const manifest = snapshot();
     assert.equal(manifest.siteCommit, siteCommit);
+    assert.equal(manifest.siteDirty, false);
     assert.deepEqual(manifest.lab, { commit: labCommit, committedAt: date, source: upstream.slice(0, -4) + '/tree/' + labCommit });
     const html = readFileSync(join(dist, 'index.html'), 'utf8');
     for (const text of [labCommit, date, manifest.lab.source, 'Relational Geometry Lab contributors', 'CC BY 4.0', 'MIT', 'CC0 1.0', '/build.json']) assert.ok(html.includes(text), 'Missing from HTML: ' + text);
@@ -83,12 +98,18 @@ export function evaluatePin({ root, evidence, record }) {
     assert.deepEqual(inventory(dist), files);
     assert.deepEqual(inventory(lab), before);
     record('repeat-build', 'unchanged research tree and byte-identical outputs on two builds', { files, labCommit, date });
+    record('historical-pin', 'remote main has changed data but the build serves the older pinned bytes',
+      { remoteMain: newer, built: labCommit, newerDataHash: digest(readFileSync(divergingPath)), builtDataHash: manifest.datasets[0].sha256 });
     writeFileSync(join(evidence, 'build.json'), JSON.stringify(manifest, null, 2) + '\n');
     emptyCommit(fixture);
     build();
     assert.notEqual(commit(fixture), siteCommit);
     assert.deepEqual(snapshot(), { ...manifest, siteCommit: commit(fixture) });
     record('site-revision', 'changing the site commit preserves the research record', { siteCommit: commit(fixture), labCommit });
+    writeFileSync(join(fixture, 'local-draft.md'), 'Local change.');
+    build();
+    assert.equal(snapshot().siteDirty, true);
+    record('local-draft', 'a local site edit is disclosed in the manifest', { siteDirty: true });
 
     // Remove only generated output in this disposable clone, so stale pages
     // cannot accidentally satisfy the rejection check.
@@ -98,6 +119,7 @@ export function evaluatePin({ root, evidence, record }) {
       assert.ok(Number.isInteger(result.code) && result.code > 0, name + ' did not fail normally');
       const message = 'Error: ' + diagnostic;
       assert.ok(result.output.split('\n').includes(message), 'Expected ' + message + '\n' + result.output);
+      writeFileSync(join(evidence, name + '.log'), result.output.replaceAll(scratch, '<fixture>') + '\n');
       assert.ok(!existsSync(dist), name + ' rendered a page');
       record(name, diagnostic, { exitCode: result.code, message, rendered: false });
     };
@@ -112,6 +134,11 @@ export function evaluatePin({ root, evidence, record }) {
     git(lab, 'switch', '--detach', labCommit);
     writeFileSync(join(lab, 'data/EXP-002.json'), '{}\n');
     negative('dirty-lab', 'content/lab: uncommitted changes at ' + labCommit + '; build from a clean lab checkout');
+    git(lab, 'restore', 'data/EXP-002.json');
+    writeFileSync(join(lab, 'untracked-fixture.md'), 'Uncommitted experiment.');
+    negative('untracked-lab', 'content/lab: uncommitted changes at ' + labCommit + '; build from a clean lab checkout');
+    writeFileSync(join(lab, '.git'), 'gitdir: ../missing-fixture-directory\n');
+    negative('unreadable-lab', 'content/lab: expected ' + labCommit + ', actual unreadable HEAD');
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

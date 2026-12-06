@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { licenseMap } from '../src/content/credits.ts';
 
 export const labPath = 'content/lab';
 export const labUrl = 'https://github.com/monostronomy/RELATIONAL_GEOMETRY_LAB';
@@ -24,15 +25,26 @@ export function readLab(root) {
   const directory = join(root, labPath);
   const missing = () => new Error(labPath + ': expected ' + expected + ', actual missing; run git submodule update --init');
   if (!existsSync(join(directory, '.git'))) throw missing();
-  if (realpathSync(git(directory, 'rev-parse', '--show-toplevel')) !== realpathSync(directory)) throw missing();
-
-  const actual = git(directory, 'rev-parse', '--verify', 'HEAD');
+  let checkoutRoot;
+  let actual;
+  try {
+    checkoutRoot = realpathSync(git(directory, 'rev-parse', '--show-toplevel'));
+    actual = git(directory, 'rev-parse', '--verify', 'HEAD');
+  } catch {
+    throw new Error(labPath + ': expected ' + expected + ', actual unreadable HEAD');
+  }
+  if (checkoutRoot !== realpathSync(directory)) throw missing();
   if (actual !== expected) throw new Error(labPath + ': expected ' + expected + ', actual ' + actual);
   if (git(directory, 'status', '--porcelain=v1', '--untracked-files=all')) {
     throw new Error(labPath + ': uncommitted changes at ' + actual + '; build from a clean lab checkout');
   }
   const treeUrl = labUrl + '/tree/' + actual;
   const blobUrl = labUrl + '/blob/' + actual + '/';
+  const declaredUrl = git(root, 'config', '--blob', siteCommit + ':.gitmodules', '--get', 'submodule.content/lab.url');
+  if (declaredUrl !== labUrl + '.git') throw new Error(labPath + ': unexpected canonical submodule URL');
+  for (const path of ['LICENSE', 'LICENSES/CC-BY-4.0.txt', 'LICENSES/MIT.txt', 'LICENSES/CC0-1.0.txt', 'THIRD_PARTY_NOTICES.md']) {
+    if (git(directory, 'cat-file', '-t', actual + ':' + path) !== 'blob') throw new Error(path + ': missing license or notice in ' + actual);
+  }
   const assets = new Map();
   const datasets = datasetIds.map(id => {
     const path = 'data/' + id + '.json';
@@ -47,14 +59,10 @@ export function readLab(root) {
     assets,
     manifest: {
       siteCommit,
+      siteDirty: Boolean(git(root, 'status', '--porcelain=v1', '--ignore-submodules=all')),
       lab: { commit: actual, committedAt: git(directory, 'show', '-s', '--format=%cI', actual), source: treeUrl },
       attribution: 'Relational Geometry Lab contributors',
-      licenses: {
-        writing: { id: 'CC-BY-4.0', source: blobUrl + 'LICENSES/CC-BY-4.0.txt' },
-        code: { id: 'MIT', source: blobUrl + 'LICENSES/MIT.txt' },
-        data: { id: 'CC0-1.0', source: blobUrl + 'LICENSES/CC0-1.0.txt' },
-        notices: blobUrl + 'THIRD_PARTY_NOTICES.md',
-      },
+      licenses: licenseMap(blobUrl, git(directory, 'show', actual + ':LICENSE')),
       datasets,
     },
   };
