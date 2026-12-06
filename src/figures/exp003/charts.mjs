@@ -50,7 +50,7 @@ export function errorChart(series) {
 }
 export function limitChart(series) {
   const groups=Array.from(Map.groupBy(series,s=>s.limit),([limit,items])=>({limit,names:items.map(s=>s.name).join(' + '),exact:items[0].limitExpression}));
-  return diagram('Shared half-phase limits','Three distinct phase values represent the five modes at zero amplitude.',{height:170,marginLeft:10,marginRight:10,className:'frequency-chart limit-chart',
+  return diagram('Shared half-phase limits','Three distinct phase values represent the five modes at zero amplitude.',{height:170,marginLeft:10,marginRight:10,
     x:{axis:null,domain:[0,1]},y:{axis:null,domain:groups.map(g=>g.names)},marks:[
       Plot.ruleY(groups,{y:'names',x1:0,x2:.09,stroke:'var(--series-ref)',ariaLabel:()=>'Three limits'}),
       Plot.text(groups,{x:.12,y:'names',text:g=>g.exact+' turns · '+g.names,textAnchor:'start',fill:'var(--text-primary)',ariaLabel:()=>'Shared mode names'})]});
