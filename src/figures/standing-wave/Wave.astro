@@ -37,7 +37,7 @@ const rows=[
     <div class="trace-live" data-traces set:html={traces}></div>
     <div class="trace-print" set:html={traces}></div>
     <p hidden data-share><a data-share-frame href="#standing-wave">Link to this frame</a></p>
-    <p class="print-settings">Printed reference frame at A = 0.08. The on-screen view when printed is available at <span data-print-url></span></p>
+    <p class="print-settings">Printed reference frame at A = 0.08. <span hidden data-print-live>The on-screen view when printed is available at <span data-print-url></span>.</span></p>
   </div>
 </Figure>
 <script>
@@ -71,10 +71,10 @@ const rows=[
     }
     const address=(step:number,gain:number)=>{
       latest=step;cursor(step);
-      const next=shareUrl(step,gain);
+      const next=shareUrl(step,gain);next.hash='standing-wave';
       get('[data-print-url]').textContent=next.href;
       get<HTMLAnchorElement>('[data-share-frame]').href=next.href;
-      if(!restored || get('[data-motion-stage]').dataset.playing==='true' || next.href===location.href)return;
+      if(!restored || get('[data-motion-stage]').dataset.playing==='true' || shareUrl(step,gain).href===location.href)return;
       const delay=450-(performance.now()-lastWrite);
       if(delay<=0)writeUrl();
       else if(!pending)pending=window.setTimeout(writeUrl,delay);
@@ -97,7 +97,7 @@ const rows=[
     get('[data-wave-params]').hidden=false;
     updateText();if(orbit.A!==.08)void refreshTraces();
     stage.seek(param('frame',0,displayedSteps),param('scale',magnification,magnification));
-    restored=true;get('[data-share]').hidden=false;
+    restored=true;get('[data-share]').hidden=false;get('[data-print-live]').hidden=false;
     slider.addEventListener('input',()=>{orbit=trajectory(Number(slider.value),shots);stage.update(stageMotion(orbit));updateText();void refreshTraces();});
   }
 </script>

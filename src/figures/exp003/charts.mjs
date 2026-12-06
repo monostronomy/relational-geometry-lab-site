@@ -8,6 +8,8 @@ function diagram(title,description,options) {
     style:{fontSize:'13px'},ariaLabel:title,ariaDescription:description,...options});
   svg.querySelector('style')?.remove();svg.removeAttribute('style');
   for(const group of svg.querySelectorAll('g')) group.setAttribute('aria-hidden','true');
+  const axisLabel=svg.querySelector('g[aria-label="x-axis label"] text');
+  if(axisLabel)axisLabel.setAttribute('dy','-0.35em');
   svg.setAttribute('font-size','13');svg.setAttribute('role','img');
   return svg.outerHTML;
 }
@@ -40,7 +42,7 @@ export function errorChart(series) {
   const ticks=positive.length?Array.from({length:hi-lo+1},(_,i)=>10**(lo+i)).filter((_,i)=>i%Math.max(1,Math.ceil((hi-lo)/4))===0):[];
   if(hasZero && !ticks.includes(floor))ticks.unshift(floor);
   if(positive.length && !ticks.includes(10**hi))ticks.push(10**hi);
-  const domain=positive.length?[hasZero?floor:10**lo,10**hi]:[floor,floor*10];
+  const domain=positive.length?[hasZero?Math.max(Number.MIN_VALUE,floor/3):10**lo,10**hi]:[floor/3,floor*10];
   if(domain[0]===domain[1])domain[1]*=10;
   const marks=series.flatMap(s=>[
     ...[128,256].map(steps=>Plot.dot(s.points.filter(p=>p.steps===steps),{x:'amplitude',y:p=>p.error||floor,className:'errors-'+s.key+'-'+steps,symbol:symbol(s),rotate:rotate(s),r:steps===128?5.5:2.8,

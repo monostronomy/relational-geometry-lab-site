@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join,extname,resolve,sep} from 'node:path';
 import {createRequire} from 'node:module';
+import {parseHTML} from 'linkedom';
 import {chromium} from '@playwright/test';
 import {frequencies,logFloor} from '../../src/figures/exp003/series.mjs';
 import {errorChart} from '../../src/figures/exp003/charts.mjs';
@@ -61,6 +62,12 @@ export async function evaluateFrequencies({root,evidence,record}) {
   const tiny=structuredClone(result.series);tiny[0].points[0].error=0;tiny[0].extrapolationError=1e-18;
   assert.ok(logFloor([0,1e-18])>0);const zero=errorChart(tiny);
   assert.ok(!/NaN|Infinity/.test(zero) && zero.includes('Exact zero displayed separately') && zero.includes('0 (exact)'));
+  const {document}=parseHTML(zero);
+  const zeroTick=[...document.querySelectorAll('g[aria-label="y-axis tick label"] text')].find(t=>t.textContent==='0 (exact)');
+  const tickY=Number(zeroTick.getAttribute('transform').split(',')[1].replace(')',''));
+  const zeroDot=document.querySelector('.errors-shear-128 circle');
+  near(Number(zeroDot.getAttribute('cy')),tickY,.005);
+  assert.ok(tickY<250,'Exact zero sits above the bottom axis');
   record('log-zero-and-shuffle','finite explicit zero treatment, invariant input order',{floor:logFloor([0,1e-18])});
   const browser=await chromium.launch({channel:'chrome'}),screens=[];
   const output=join(root,'dist'), mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.ttf':'font/ttf','.json':'application/json'};
@@ -107,7 +114,9 @@ export async function evaluateFrequencies({root,evidence,record}) {
           }
         }
         const intercept=await coordinates(error,'.error-zero-'+key);
-        near(intercept.coords[0][1],project(result.series[index].extrapolationError,intercept.y,true),.005);
+        const measured=a=>samples.find(r=>r.amplitude===a && r.steps_per_quarter===256).half_detuning_coefficients[key];
+        near(intercept.coords[0][0],project(0,intercept.x),.005);
+        near(intercept.coords[0][1],project(Math.abs((4*measured(.01)-measured(.02))/3-expected[index]),intercept.y,true),.005);
         assert.equal(await panel.locator('.analytic-line line').count(),2);assert.equal(await panel.locator('.extrapolation-line path').count(),2);
       }
       await figure.locator('[data-table] summary').click();
@@ -126,6 +135,17 @@ export async function evaluateFrequencies({root,evidence,record}) {
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
           const name=[width,theme,base].join('-')+'.png';await panels.first().screenshot({path:join(evidence,name)});screens.push(name);
         }
+        await page.setViewportSize({width:375,height:850});
+        await figure.locator('.frequency-zoom').evaluateAll(ds=>ds.forEach(d=>d.open=true));
+        const clipped=await figure.locator('svg.frequency-chart').evaluateAll(charts=>charts.flatMap(svg=>{
+          const box=svg.getBoundingClientRect();
+          return [...svg.querySelectorAll('text')].filter(t=>{const rect=t.getBoundingClientRect();return rect.left<box.left-1||rect.right>box.right+1||rect.top<box.top-1||rect.bottom>box.bottom+1;}).map(t=>t.textContent);
+        }));
+        assert.deepEqual(clipped,[],'Chart labels must fit at mobile width');
+        for(const [name,index] of [['error',5],['limits',6]]){
+          const file=name+'-375.png';await figure.locator('.frequency-panels section').nth(index).screenshot({path:join(evidence,file)});screens.push(file);
+        }
+        await figure.locator('.frequency-zoom').evaluateAll(ds=>ds.forEach(d=>d.open=false));
         await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
         const scan=await page.evaluate(async()=>{const a=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}});return {violations:a.violations.map(v=>({id:v.id,targets:v.nodes.slice(0,3).map(n=>({target:n.target,html:n.html}))})),incomplete:a.incomplete.map(v=>v.id)};});
         assert.deepEqual(scan.violations,[]);record('browser-access','keyboard values, eight visual states and no automated WCAG A/AA failures',{screens,scan});
