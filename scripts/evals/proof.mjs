@@ -127,7 +127,7 @@ export async function evaluateProof({root,evidence,record}) {
       const sourceTarget = new URL(href);
       await page.route(sourceTarget.origin+sourceTarget.pathname, route => route.fulfill({contentType:'text/html',body:'<title>Pinned research source</title>'}));
       await page.locator('a').filter({hasText:'R-017'}).first().focus();
-      await page.keyboard.press('Enter');
+      await Promise.all([page.waitForURL(href),page.keyboard.press('Enter')]);
       assert.equal(page.url(),href);
       await page.goBack();
       assert.ok(new URL(page.url()).pathname.endsWith('/proofs/cp-005-standing/'));
