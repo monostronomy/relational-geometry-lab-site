@@ -18,7 +18,7 @@ const glyphs={circle:'●',square:'■',triangle:'▲',diamond:'◆','triangle-d
       <div set:html={coefficientChart(s)}></div>
       <details class="frequency-zoom"><summary>Magnify the two smallest amplitudes</summary><div set:html={coefficientChart(s,true)}></div></details>
     </section>)}
-    <section><h3>Distance from the prediction</h3><p>The vertical axis uses a logarithmic scale. At zero amplitude, outlined diamonds show the extrapolated differences. Their colors identify the modes. The table gives each value by name.</p><ul class="mode-key">{result.series.map(s=><li><span aria-hidden="true" style={'color:var('+s.token+')'}>{glyphs[s.shape as keyof typeof glyphs]}</span> {s.name}</li>)}</ul><div set:html={errorChart(result.series)}></div></section>
+    <section><h3>Distance from the prediction</h3><p>The vertical axis uses a logarithmic scale. At zero amplitude, outlined crosses show the extrapolated differences. Their colors identify the modes. The table gives each value by name.</p><ul class="mode-key">{result.series.map(s=><li><span aria-hidden="true" style={'color:var('+s.token+')'}>{glyphs[s.shape as keyof typeof glyphs]}</span> {s.name}</li>)}</ul><div set:html={errorChart(result.series)}></div></section>
     <section><h3>Half-phase limits at zero amplitude</h3><div set:html={limitChart(result.series)}></div></section>
   </div>
 </Figure>
@@ -32,5 +32,6 @@ const glyphs={circle:'●',square:'■',triangle:'▲',diamond:'◆','triangle-d
   .frequency-chart text,.frequency-chart tspan {white-space:pre}
   .mode-key {list-style:none;display:flex;flex-wrap:wrap;gap:.2rem 1rem;padding:0;font-size:.88rem}
   .mode-marker {font-family:system-ui,sans-serif}
+  @media print { .frequency-zoom::details-content {content-visibility:visible;display:block} .frequency-zoom summary {display:none} }
   @media (max-width:600px) { .frequency-chart text {font-size:18px} .frequency-panels section:last-child .frequency-chart text {font-size:16px} }
 </style>
