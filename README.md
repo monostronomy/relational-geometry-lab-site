@@ -19,6 +19,8 @@ The static output is in `dist/`. The SITE-001 evaluator uses Linux with `strace`
 
 ## Delivery progress
 
+SITE-007 adds the EXP-003 experiment page. Its five coefficient panels, logarithmic difference plot and shared phase limits are SVGs computed from the checked research data during the offline build. The same values appear in the keyboard readout and printable table. Run `node scripts/evaluate.mjs SITE-007` after building for the independent numerical comparisons and browser evidence.
+
 SITE-006 supplies figure captions, source links, keyboard point readouts, HTML tables and motion controls. The static diagram and print frame use the same source snapshot. Playback starts paused and stops off screen. Run `node scripts/evaluate.mjs SITE-006` for the two-panel browser fixture, real canvas scale measurements at two pixel densities and the RK4 oscillator convergence report.
 
 SITE-005 checks how the reader labels claims and figures. Each build writes `/evidence.json` with statement and supporting-section fingerprints for the six figure sources, plus claim dispositions, classifications, dataset keys, licenses and review references. Its routes describe planned figure placements. After `pnpm build` run `node scripts/evaluate.mjs SITE-005` to check figure mutations, changes to lab quotations and unsupported assertions in site copy.
